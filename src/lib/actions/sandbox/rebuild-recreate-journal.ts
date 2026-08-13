@@ -242,7 +242,10 @@ export function openRebuildRecreateJournal(
           `Cannot continue sandbox '${target.sandboxName}' replacement: OpenShell still reports the journaled source after delete.`,
         );
       }
-      advance("deleted");
+      // A failed replacement create resumes with the source still absent and
+      // the forward-only journal already at `creating`. Confirming that absence
+      // again must be idempotent, not an attempted transition back to `deleted`.
+      if (!sandboxRecreatePhaseReached(phase, "deleted")) advance("deleted");
     },
     completeAcceptedTarget: () => {
       if (!acceptedTarget) {

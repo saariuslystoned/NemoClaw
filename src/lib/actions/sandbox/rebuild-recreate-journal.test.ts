@@ -377,6 +377,27 @@ describe("rebuild replacement journal", () => {
     expect(session.checkpoint?.sandboxRecreate?.phase).toBe("deleted");
   });
 
+  it("keeps a forward journal at creating when a retry reconfirms source absence", () => {
+    mocks.captureOpenshell.mockReturnValue(absentProbe());
+    const first = open();
+    onboardSession.updateSession((current) => {
+      const checkpoint = current.checkpoint as NonNullable<Session["checkpoint"]>;
+      current.checkpoint = {
+        ...checkpoint,
+        sandboxRecreate: {
+          ...(checkpoint.sandboxRecreate as NonNullable<typeof checkpoint.sandboxRecreate>),
+          phase: "creating",
+        },
+      };
+      return current;
+    });
+
+    const resumed = open();
+    expect(resumed.id).toBe(first.id);
+    expect(() => resumed.confirmDeleted()).not.toThrow();
+    expect(session.checkpoint?.sandboxRecreate?.phase).toBe("creating");
+  });
+
   it("stops before the next mutation when the source outlives its delete", () => {
     const journal = open();
     journal.markDeleting();
