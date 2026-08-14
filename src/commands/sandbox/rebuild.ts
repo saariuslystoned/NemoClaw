@@ -10,6 +10,7 @@ import {
   DCODE_AUTO_APPROVAL_MODES,
   type DcodeAutoApprovalMode,
 } from "../../lib/onboard/dcode-auto-approval";
+import { BRAIN_PROFILE_NAMES, resolveBrainProfile } from "../../lib/operator/brain-profiles";
 import { TOOL_DISCLOSURE_VALUES, type ToolDisclosure } from "../../lib/tool-disclosure";
 
 export default class RebuildCliCommand extends NemoClawCommand {
@@ -18,11 +19,12 @@ export default class RebuildCliCommand extends NemoClawCommand {
   static summary = "Upgrade sandbox to current agent version";
   static description = "Back up, recreate, and restore a sandbox using the current agent image.";
   static usage = [
-    "<name> [--yes|-y|--force] [--verbose|-v] [--tool-disclosure <progressive|direct>] [--dcode-auto-approval <disabled|thread-opt-in>] [--observability|--no-observability]",
+    "<name> [--yes|-y|--force] [--verbose|-v] [--brain <forge|ranger|spark>] [--tool-disclosure <progressive|direct>] [--dcode-auto-approval <disabled|thread-opt-in>] [--observability|--no-observability]",
   ];
   static examples = [
     "<%= config.bin %> sandbox rebuild alpha",
     "<%= config.bin %> sandbox rebuild alpha --yes --verbose",
+    "<%= config.bin %> sandbox rebuild forge --yes --brain forge",
     "<%= config.bin %> sandbox rebuild alpha --yes --tool-disclosure direct",
     "<%= config.bin %> sandbox rebuild my-dcode --dcode-auto-approval thread-opt-in",
     "<%= config.bin %> sandbox rebuild my-dcode --yes --observability",
@@ -34,6 +36,10 @@ export default class RebuildCliCommand extends NemoClawCommand {
     yes: yesFlag(),
     force: forceFlag(),
     verbose: Flags.boolean({ char: "v", description: "Show verbose rebuild diagnostics" }),
+    brain: Flags.string({
+      description: "Select the reviewed FORGE, RANGER, or SPARK subscription route",
+      options: [...BRAIN_PROFILE_NAMES],
+    }),
     "tool-disclosure": Flags.string({
       description: "Change the sandbox tool-disclosure mode during the transactional rebuild",
       options: [...TOOL_DISCLOSURE_VALUES],
@@ -51,6 +57,7 @@ export default class RebuildCliCommand extends NemoClawCommand {
   public async run(): Promise<void> {
     const { args, flags } = await this.parse(RebuildCliCommand);
     await rebuildSandbox(args.sandboxName, {
+      ...(flags.brain ? { sandboxInferenceSelection: resolveBrainProfile(flags.brain) } : {}),
       dcodeAutoApprovalMode:
         (flags["dcode-auto-approval"] as DcodeAutoApprovalMode | undefined) ?? undefined,
       force: flags.force === true,

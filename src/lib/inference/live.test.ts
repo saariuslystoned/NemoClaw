@@ -43,4 +43,19 @@ describe("getLiveGatewayInference", () => {
       ["inference", "get"],
     ]);
   });
+
+  it("accepts the plain OpenShell Inference heading without a legacy retry", () => {
+    const capture = vi.fn(() => ({
+      status: 0,
+      output: "Inference:\n  Not configured\n",
+    }));
+
+    expect(getLiveGatewayInference(capture)).toMatchObject({
+      args: ["inference", "get", "-g", "nemoclaw"],
+      inference: null,
+      output: "Inference:\n  Not configured",
+      status: 0,
+    });
+    expect(capture).toHaveBeenCalledOnce();
+  });
 });

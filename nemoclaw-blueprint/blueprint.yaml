@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 version: "0.1.0"
-# Requires OpenShell MCP/JSON-RPC L7 policy support from NVIDIA/OpenShell#1865.
+# Requires the reviewed saariuslystoned/OpenShell 0.0.106 subscription-provider build.
 min_openshell_version: "0.0.106"
 max_openshell_version: "0.0.106"
 min_openclaw_version: "2026.3.11"

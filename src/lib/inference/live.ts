@@ -18,7 +18,7 @@ export interface LiveGatewayInferenceResult {
 }
 
 function hasGatewayInferenceSection(output: string): boolean {
-  return /^Gateway inference:\s*$/im.test(output);
+  return /^(?:Gateway )?Inference:\s*$/im.test(output);
 }
 
 export function getLiveGatewayInference(

@@ -157,6 +157,8 @@ describe("sandbox oclif command adapters", () => {
           "alpha",
           "--force",
           "--verbose",
+          "--brain",
+          "forge",
           "--tool-disclosure",
           "direct",
           "--dcode-auto-approval",
@@ -173,6 +175,10 @@ describe("sandbox oclif command adapters", () => {
       expect(mocks.rebuildSandbox).toHaveBeenCalledWith("alpha", {
         dcodeAutoApprovalMode: "thread-opt-in",
         force: true,
+        sandboxInferenceSelection: {
+          provider: "codex-subscription",
+          model: "gpt-5.6-sol",
+        },
         toolDisclosure: "direct",
         verbose: true,
         yes: false,
@@ -193,6 +199,13 @@ describe("sandbox oclif command adapters", () => {
         process.env.NEMOCLAW_CLEANUP_GATEWAY = originalCleanupGatewayEnv;
       }
     }
+  });
+
+  it("rejects the retired Nemotron brain before rebuild", async () => {
+    await expect(
+      RebuildCliCommand.run(["alpha", "--brain", "nemotron"], rootDir),
+    ).rejects.toThrow();
+    expect(mocks.rebuildSandbox).not.toHaveBeenCalled();
   });
 
   it("does not hold the command lifecycle lock during an interactive connect (#9737)", async () => {
@@ -359,6 +372,7 @@ describe("sandbox oclif command adapters", () => {
     expect(RecoverCliCommand.summary).not.toMatch(/^Restart\b/);
     expect(RebuildCliCommand.id).toBe("sandbox:rebuild");
     expect(usage(RebuildCliCommand)).toContain("[--yes|-y|--force]");
+    expect(usage(RebuildCliCommand)).toContain("[--brain <forge|ranger|spark>]");
     expect(usage(RebuildCliCommand)).toContain("[--tool-disclosure <progressive|direct>]");
     expect(usage(RebuildCliCommand)).toContain("[--dcode-auto-approval <disabled|thread-opt-in>]");
     expect(usage(RebuildCliCommand)).toContain("[--observability|--no-observability]");
