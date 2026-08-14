@@ -315,6 +315,7 @@ async function rebuildSandboxUnlocked(
         expectedGatewayAuthority,
         agentName: rebuildAgent || "openclaw",
         targetIntentFingerprint: fingerprintRebuildRecreateTargetIntent(recreateOptions),
+        targetSandboxInference: recreateOptions.sandboxInferenceSelection ?? null,
         log,
         onAuthorityRefusal: (lines) => bail(lines.join("\n")),
       });

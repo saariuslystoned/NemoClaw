@@ -133,6 +133,7 @@ export async function runRebuildPreflightPhase(
     requestedToolDisclosure,
     requestedDcodeAutoApprovalMode,
     requestedObservabilityEnabled,
+    requestedSandboxInferenceSelection,
     skipConfirm,
   } = createRebuildCommandContext(options, opts);
   const sandboxEntry = getRebuildSandboxEntryOrBail(sandboxName, bail);
@@ -261,6 +262,7 @@ export async function runRebuildPreflightPhase(
         requestedToolDisclosure,
         requestedDcodeAutoApprovalMode,
         requestedObservabilityEnabled,
+        requestedSandboxInferenceSelection,
         allowLegacyManagedImageRecovery,
         // A validated prepared backup is the only path allowed to reconstruct
         // a missing gateway provider and route during recreate. The exact

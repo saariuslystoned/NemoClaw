@@ -3,6 +3,7 @@
 
 import { createHash, randomUUID } from "node:crypto";
 
+import type { SandboxInferenceSelection } from "../inference/sandbox-selection";
 import { isDecisionSelected } from "../state/onboard-checkpoint-decision";
 import { deriveCheckpointFromSession } from "../state/onboard-checkpoint-migrate";
 import type {
@@ -487,6 +488,7 @@ export interface BeginSandboxRecreateTransactionInput {
   readonly sourceEntry: SandboxEntry | null;
   readonly observation: SandboxRecreateObservation;
   readonly targetIntentFingerprint: string;
+  readonly targetSandboxInference?: SandboxInferenceSelection | null;
   readonly now?: string;
   readonly id?: string;
   readonly targetGeneration?: string;
@@ -524,6 +526,9 @@ export function beginSandboxRecreateTransaction(
     sourceLiveIdentityFingerprint: input.observation.liveIdentityFingerprint,
     sourceWorkload: checkpointSourceWorkload(input.sourceEntry),
     targetIntentFingerprint: input.targetIntentFingerprint,
+    ...(input.targetSandboxInference !== undefined
+      ? { targetSandboxInference: input.targetSandboxInference }
+      : {}),
     targetGeneration: input.targetGeneration ?? randomUUID(),
     targetLiveIdentityFingerprint: null,
     phase: input.observation.state === "missing" ? "deleted" : "planned",

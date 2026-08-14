@@ -60,6 +60,7 @@ export type CreatedSandboxRuntimeFields = Pick<
 export interface CreatedSandboxRegistryEntryInput {
   sandboxName: string;
   inferenceSelection: InferenceSelection;
+  sandboxInference?: SandboxEntry["sandboxInference"] | null;
   runtimeFields: CreatedSandboxRuntimeFields;
   agent: AgentDefinition | null | undefined;
   agentVersionKnown: boolean;
@@ -257,6 +258,7 @@ export function buildCreatedSandboxRegistryEntry(
     name: input.sandboxName,
     servingProfileProvenance,
     ...inferenceSelectionRegistryFields(input.inferenceSelection),
+    ...(input.sandboxInference ? { sandboxInference: input.sandboxInference } : {}),
     ...input.runtimeFields,
     ...agentFields,
     imageTag: input.imageTag,

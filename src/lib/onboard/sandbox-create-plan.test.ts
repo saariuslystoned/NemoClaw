@@ -160,6 +160,10 @@ describe("resolveSandboxCreateIntent", () => {
     const input = {
       basePolicyPath: "/repo/policy.yaml",
       sandboxName: "sandbox",
+      sandboxInference: {
+        provider: "codex-subscription",
+        model: "gpt-5.6-sol",
+      },
       channels,
       enabledChannels: ["telegram", "slack", "whatsapp"],
       disabledChannelNames: new Set(["slack"]),
@@ -216,6 +220,10 @@ describe("resolveSandboxCreateIntent", () => {
     expect(first.extraProviders).toEqual(["custom-provider"]);
     expect(first.staleExtraProviders).toEqual(["stale-provider"]);
     expect(first.resourceCreateArgs).toEqual(["--cpu", "4", "--memory", "16Gi"]);
+    expect(first.sandboxInference).toEqual({
+      provider: "codex-subscription",
+      model: "gpt-5.6-sol",
+    });
     expect(first.extraPlaceholderKeys).toEqual(["TELEGRAM_BOT_TOKEN_AGENT_A"]);
     expect(first.sandboxGpuDevice).toBe("nvidia.com/gpu=0");
     expect(first.policy).toEqual({
@@ -346,6 +354,10 @@ describe("resolveSandboxCreateIntent", () => {
     const intent = resolveSandboxCreateIntent({
       basePolicyPath: "/repo/policy.yaml",
       sandboxName: "sandbox",
+      sandboxInference: {
+        provider: "codex-subscription",
+        model: "gpt-5.6-sol",
+      },
       channels,
       enabledChannels: ["telegram"],
       disabledChannelNames: new Set(),
@@ -410,6 +422,12 @@ describe("resolveSandboxCreateIntent", () => {
       "--gpu",
       "--memory",
       "16g",
+      "--inference-provider",
+      "codex-subscription",
+      "--inference-model",
+      "gpt-5.6-sol",
+      "--provider",
+      "codex-subscription",
       "--provider",
       "sandbox-telegram-bridge",
       "--provider",

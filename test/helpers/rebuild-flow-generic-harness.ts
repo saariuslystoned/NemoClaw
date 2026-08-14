@@ -404,6 +404,7 @@ export function createRebuildFlowHarness(overrides: RebuildFlowOverrides = {}): 
     .spyOn(sandboxState, "backupSandboxState")
     .mockImplementation(() => {
       overrides.beforeBackup?.();
+      if (overrides.backupResult) return structuredClone(overrides.backupResult);
       return {
         success: true,
         backedUpDirs: ["workspace"],
@@ -491,6 +492,13 @@ export function createRebuildFlowHarness(overrides: RebuildFlowOverrides = {}): 
       const argv = Array.isArray(args) ? args.map(String) : [];
       if (overrides.captureOpenshell) {
         return overrides.captureOpenshell(argv, options as Record<string, unknown> | undefined);
+      }
+      if (argv.join(" ") === "sandbox create --help") {
+        const output = "--inference-provider <PROVIDER>\n--inference-model <MODEL>\n";
+        return { status: 0, output, stdout: output, stderr: "" };
+      }
+      if (argv[0] === "provider" && argv[1] === "get" && argv.length === 3) {
+        return { status: 0, output: `Name: ${argv[2]}`, stdout: `Name: ${argv[2]}`, stderr: "" };
       }
       const probedGateway = sourceSandboxGateway(argv, "get");
       const liveSource = "Name: alpha\nId: sbx-alpha-source\nPhase: Ready\n";

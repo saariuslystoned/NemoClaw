@@ -108,6 +108,10 @@ export type OnboardOptions = {
   authoritativeResumeConfig?: boolean;
   /** Internal endpoint provenance preserved across an authoritative rebuild. */
   endpointSource?: import("../inference/selection").InferenceEndpointSource | null;
+  /** Internal OpenShell create-time provider/model route for one sandbox. */
+  sandboxInferenceSelection?:
+    | import("../inference/sandbox-selection").SandboxInferenceSelection
+    | null;
   /** Internal authoritative rebuild target; never exposed as a public CLI option. */
   targetGatewayName?: string | null;
   /** Internal authoritative rebuild target; must match targetGatewayName. */

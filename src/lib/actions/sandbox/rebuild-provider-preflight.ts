@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
-import { runOpenshell } from "../../adapters/openshell/runtime";
+import { captureOpenshell, runOpenshell } from "../../adapters/openshell/runtime";
 import { RD as _RD, R } from "../../cli/terminal-style";
 import {
   hasBedrockRuntimeAwsAuthEnv,
@@ -40,6 +40,14 @@ const { readGatewayProviderMetadata, REMOTE_PROVIDER_CONFIG } =
   };
 
 export type RebuildGatewayProviderRegistration = "registered" | "missing" | "indeterminate";
+
+/** Capture one read-only OpenShell rebuild probe without adding another runtime owner. */
+export function captureRebuildOpenShellCommand(args: string[]) {
+  return captureOpenshell(args, {
+    ignoreError: true,
+    includeStderr: true,
+  });
+}
 
 /** Match OpenShell's rendered gRPC absence without accepting transport failures. */
 function openshellReportsStructuredProviderNotFound(detail: string): boolean {
@@ -143,8 +151,8 @@ export function shouldVerifyRebuildGatewayProvider(
   // upsert the local provider with locally available credentials.
   return Boolean(
     provider &&
-      !isLocalInferenceProvider(provider) &&
-      provider !== hermesProviderAuth.HERMES_PROVIDER_NAME,
+    !isLocalInferenceProvider(provider) &&
+    provider !== hermesProviderAuth.HERMES_PROVIDER_NAME,
   );
 }
 

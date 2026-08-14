@@ -8,6 +8,7 @@ import {
   isAdvisoryGatewayRouteConflict,
 } from "../../../inference/gateway-route-compatibility";
 import type { InferenceEndpointSource } from "../../../inference/selection";
+import type { SandboxInferenceSelection } from "../../../inference/sandbox-selection";
 import {
   parseExplicitWebSearchProvider,
   type WebSearchConfig as SharedWebSearchConfig,
@@ -210,6 +211,8 @@ export interface SandboxStateOptions<
   model: string;
   provider: string;
   hostLocalInferenceRouteOnly?: boolean;
+  /** OpenShell create-time provider/model route selected for this sandbox. */
+  sandboxInferenceSelection?: SandboxInferenceSelection | null;
   endpointUrl: string | null;
   compatibleEndpointReasoning: string | null;
   credentialEnv: string | null;
@@ -323,6 +326,7 @@ export interface SandboxStateOptions<
       sandboxName: string;
       inferenceProvider?: string | null;
       hostLocalInferenceRouteOnly?: boolean;
+      sandboxInference?: SandboxInferenceSelection | null;
       enabledChannels: readonly string[];
       webSearchConfig: WebSearchConfig | null;
       agent: Agent;
@@ -1605,6 +1609,7 @@ class SandboxStateFlow<
         sandboxName,
         inferenceProvider: this.options.provider,
         hostLocalInferenceRouteOnly: this.options.hostLocalInferenceRouteOnly === true,
+        sandboxInference: this.options.sandboxInferenceSelection,
         enabledChannels: state.selectedMessagingChannels,
         webSearchConfig: state.webSearchConfig,
         agent: this.options.agent,
@@ -1989,6 +1994,7 @@ class SandboxStateFlow<
       this.deps.updateSandboxRegistry(sandboxName, {
         model: this.options.model,
         provider: this.options.provider,
+        sandboxInference: createIntent.resolved.sandboxInference ?? undefined,
         endpointUrl: this.options.endpointUrl,
         endpointSource: createIntent.endpointSource ?? null,
         credentialEnv: this.options.credentialEnv,

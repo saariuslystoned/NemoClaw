@@ -59,6 +59,13 @@ export type RebuildFlowOverrides = {
     options: RebuildRecreateOnboardOpts,
   ) => Promise<void> | void;
   beforeBackup?: () => void;
+  backupResult?: {
+    success: boolean;
+    backedUpDirs: string[];
+    backedUpFiles: string[];
+    failedDirs: string[];
+    failedFiles: string[];
+  };
   repairMutableConfigPerms?: () =>
     | { applied: false; skipReason: "agent" | "locked" | "unreadable"; reason: string }
     | { applied: true; verified: boolean; errors: string[] };

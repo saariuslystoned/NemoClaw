@@ -127,6 +127,10 @@ export interface CheckpointSandboxRecreateTransaction {
   readonly sourceLiveIdentityFingerprint: string | null;
   readonly sourceWorkload: CheckpointSandboxRecreateSourceWorkload | null;
   readonly targetIntentFingerprint: string;
+  /** Durable target route for a sandbox-local OpenShell inference selection. */
+  readonly targetSandboxInference?:
+    | import("../inference/sandbox-selection").SandboxInferenceSelection
+    | null;
   readonly targetGeneration: string;
   readonly targetLiveIdentityFingerprint: string | null;
   readonly phase: CheckpointSandboxRecreatePhase;

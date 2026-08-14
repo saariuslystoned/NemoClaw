@@ -26,6 +26,7 @@ import {
   type SandboxRecreateSourcePresence,
   sandboxRecreatePhaseReached,
 } from "../../onboard/sandbox-recreate-transaction";
+import type { SandboxInferenceSelection } from "../../inference/sandbox-selection";
 import { decisionSelected } from "../../state/onboard-checkpoint-decision";
 import { deriveCheckpointFromSession } from "../../state/onboard-checkpoint-migrate";
 import type {
@@ -49,6 +50,7 @@ export interface RebuildRecreateJournal {
   readonly gatewayAuthority: CheckpointGatewayAuthority;
   readonly targetGeneration: string;
   readonly targetIntentFingerprint: string;
+  readonly targetSandboxInference?: SandboxInferenceSelection | null;
   markDeleting(): void;
   observeSourceForDelete(): RebuildRecreateSourcePresence;
   confirmDeleted(): void;
@@ -74,6 +76,7 @@ export function fingerprintRebuildRecreateTargetIntent(
     | "dcodeAutoApprovalMode"
     | "observabilityEnabled"
     | "policyTier"
+    | "sandboxInferenceSelection"
   >,
 ): string {
   const hostMounts = (options.hostMounts ?? []).map(
@@ -107,6 +110,9 @@ export function fingerprintRebuildRecreateTargetIntent(
     dcodeAutoApprovalMode: options.dcodeAutoApprovalMode,
     observabilityEnabled: options.observabilityEnabled,
     policyTier: options.policyTier,
+    ...(options.sandboxInferenceSelection
+      ? { sandboxInferenceSelection: options.sandboxInferenceSelection }
+      : {}),
   });
 }
 
@@ -117,6 +123,7 @@ export interface OpenRebuildRecreateJournalInput {
   readonly expectedGatewayAuthority: CheckpointGatewayAuthority;
   readonly agentName: string;
   readonly targetIntentFingerprint: string;
+  readonly targetSandboxInference?: SandboxInferenceSelection | null;
   readonly log: (message: string) => void;
   readonly observe?: RebuildSandboxObserver;
   /**
@@ -130,6 +137,7 @@ export function openRebuildRecreateJournal(
   input: OpenRebuildRecreateJournalInput,
 ): RebuildRecreateJournal {
   const { target, agentName, targetIntentFingerprint, log } = input;
+  const targetSandboxInference = input.targetSandboxInference ?? null;
   const observe = input.observe ?? observeRebuildSandbox;
   // Authority revalidation runs before the destroy phase. Handing the refusal
   // to the caller lets rebuild report the migration and its remedy instead of
@@ -190,6 +198,7 @@ export function openRebuildRecreateJournal(
       sourceEntry,
       observation,
       targetIntentFingerprint,
+      targetSandboxInference,
     });
     return current;
   });
@@ -219,6 +228,7 @@ export function openRebuildRecreateJournal(
     gatewayAuthority,
     targetGeneration: transaction.targetGeneration,
     targetIntentFingerprint: transaction.targetIntentFingerprint,
+    targetSandboxInference: transaction.targetSandboxInference ?? null,
     markDeleting: () => {
       if (sandboxRecreatePhaseReached(phase, "deleted")) return;
       advance("deleting");

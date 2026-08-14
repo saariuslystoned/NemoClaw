@@ -4,6 +4,7 @@
 import path from "node:path";
 import { isObjectRecord } from "../../core/json-types";
 import { GATEWAY_PORT } from "../../core/ports";
+import { normalizeSandboxInferenceSelection } from "../../inference/sandbox-selection";
 import { parseServingProfileProvenance } from "../../inference/serving/profile-provenance";
 import { readConfigFile, writeConfigFile } from "../config-io";
 import { normalizeExtraProviders } from "../extra-providers";
@@ -167,6 +168,10 @@ function normalizeSandboxEntryForRuntime(entry: SandboxEntry): SandboxEntry {
     entry.baselineExclusionTransition,
   );
   const customPolicies = normalizeCustomPolicyEntries(entry.customPolicies);
+  const sandboxInference = normalizeSandboxInferenceSelection(
+    entry.sandboxInference,
+    `sandbox '${entry.name}' inference selection`,
+  );
   const {
     cuaRuntimeReadiness: _legacyCuaRuntimeReadiness,
     messaging: _messaging,
@@ -178,6 +183,7 @@ function normalizeSandboxEntryForRuntime(entry: SandboxEntry): SandboxEntry {
     baselineExclusions: _baselineExclusions,
     baselineExclusionTransition: _baselineExclusionTransition,
     customPolicies: _customPolicies,
+    sandboxInference: _sandboxInference,
     ...rest
   } = entry as SandboxEntry & { cuaRuntimeReadiness?: unknown };
   return {
@@ -191,6 +197,7 @@ function normalizeSandboxEntryForRuntime(entry: SandboxEntry): SandboxEntry {
     ...(baselineExclusions ? { baselineExclusions } : {}),
     ...(baselineExclusionTransition ? { baselineExclusionTransition } : {}),
     ...(customPolicies ? { customPolicies } : {}),
+    ...(sandboxInference ? { sandboxInference } : {}),
   };
 }
 
@@ -235,6 +242,10 @@ function serializeSandboxEntryForDisk(entry: SandboxEntry): SandboxEntry {
     durable.baselineExclusionTransition,
   );
   const customPolicies = normalizeCustomPolicyEntries(durable.customPolicies);
+  const sandboxInference = normalizeSandboxInferenceSelection(
+    durable.sandboxInference,
+    `sandbox '${durable.name}' inference selection`,
+  );
   const {
     cuaRuntimeReadiness: _legacyCuaRuntimeReadiness,
     messaging: _messaging,
@@ -246,6 +257,7 @@ function serializeSandboxEntryForDisk(entry: SandboxEntry): SandboxEntry {
     baselineExclusions: _baselineExclusions,
     baselineExclusionTransition: _baselineExclusionTransition,
     customPolicies: _customPolicies,
+    sandboxInference: _sandboxInference,
     ...rest
   } = durable as SandboxEntry & { cuaRuntimeReadiness?: unknown };
   return {
@@ -260,5 +272,6 @@ function serializeSandboxEntryForDisk(entry: SandboxEntry): SandboxEntry {
     ...(baselineExclusions ? { baselineExclusions } : {}),
     ...(baselineExclusionTransition ? { baselineExclusionTransition } : {}),
     ...(customPolicies ? { customPolicies } : {}),
+    ...(sandboxInference ? { sandboxInference } : {}),
   };
 }

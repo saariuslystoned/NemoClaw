@@ -6,6 +6,10 @@ import path from "node:path";
 import { SUPPORTED_GATEWAY_CAPABILITIES } from "../core/gateway-capabilities";
 import { isObjectRecord } from "../core/json-types";
 import { DEFAULT_GATEWAY_PORT } from "../core/ports";
+import {
+  normalizeSandboxInferenceSelection,
+  type SandboxInferenceSelection,
+} from "../inference/sandbox-selection";
 import { normalizeWebSearchConfig, type WebSearchConfig } from "../inference/web-search";
 import { NAME_MAX_LENGTH, NAME_VALID_PATTERN } from "../name-validation";
 import { isOnboardMachineState } from "../onboard/machine/transitions";
@@ -388,8 +392,12 @@ function parseSandboxRecreateSourceWorkload(
 function parseSandboxRecreateTransaction(
   value: unknown,
 ): CheckpointSandboxRecreateTransaction | null {
+  if (!isObjectRecord(value)) return null;
+  const hasTargetSandboxInference = Object.prototype.hasOwnProperty.call(
+    value,
+    "targetSandboxInference",
+  );
   if (
-    !isObjectRecord(value) ||
     !hasExactKeys(value, [
       "version",
       "id",
@@ -406,6 +414,7 @@ function parseSandboxRecreateTransaction(
       "phase",
       "startedAt",
       "updatedAt",
+      ...(hasTargetSandboxInference ? ["targetSandboxInference"] : []),
     ])
   ) {
     return null;
@@ -418,6 +427,17 @@ function parseSandboxRecreateTransaction(
   const sourceLiveIdentityFingerprint = readNullableSha256(value.sourceLiveIdentityFingerprint);
   const sourceWorkload = parseSandboxRecreateSourceWorkload(value.sourceWorkload);
   const targetIntentFingerprint = readString(value.targetIntentFingerprint);
+  let targetSandboxInference: SandboxInferenceSelection | null | undefined;
+  try {
+    targetSandboxInference = hasTargetSandboxInference
+      ? normalizeSandboxInferenceSelection(
+          value.targetSandboxInference,
+          "checkpoint sandbox-local inference selection",
+        )
+      : undefined;
+  } catch {
+    return null;
+  }
   const targetGeneration = readString(value.targetGeneration);
   const targetLiveIdentityFingerprint = readNullableSha256(value.targetLiveIdentityFingerprint);
   const phase = value.phase;
@@ -465,6 +485,7 @@ function parseSandboxRecreateTransaction(
     sourceLiveIdentityFingerprint,
     sourceWorkload,
     targetIntentFingerprint,
+    ...(hasTargetSandboxInference ? { targetSandboxInference } : {}),
     targetGeneration,
     targetLiveIdentityFingerprint,
     phase: phase as CheckpointSandboxRecreatePhase,

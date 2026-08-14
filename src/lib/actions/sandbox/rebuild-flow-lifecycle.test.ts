@@ -50,6 +50,63 @@ describe("rebuildSandbox flow: lifecycle", () => {
     expectNoSandboxDelete(harness.runOpenshellSpy);
   });
 
+  it("carries a validated sandbox-local inference target into replacement onboarding", async () => {
+    const harness = createRebuildFlowHarness();
+
+    await expect(
+      harness.rebuildSandbox(
+        "alpha",
+        {
+          yes: true,
+          sandboxInferenceSelection: {
+            provider: "codex-subscription",
+            model: "gpt-5.6-sol",
+          },
+        },
+        { throwOnError: true },
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(harness.onboardSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sandboxInferenceSelection: {
+          provider: "codex-subscription",
+          model: "gpt-5.6-sol",
+        },
+      }),
+    );
+  });
+
+  it("keeps the source sandbox when backup fails for a route-changing rebuild", async () => {
+    const harness = createRebuildFlowHarness({
+      backupResult: {
+        success: false,
+        backedUpDirs: [],
+        backedUpFiles: [],
+        failedDirs: [".openclaw"],
+        failedFiles: ["openclaw.json"],
+      },
+    });
+
+    await expect(
+      harness.rebuildSandbox(
+        "alpha",
+        {
+          yes: true,
+          sandboxInferenceSelection: {
+            provider: "grok-subscription",
+            model: "grok-4.6",
+          },
+        },
+        { throwOnError: true },
+      ),
+    ).rejects.toThrow();
+
+    expect(harness.onboardSpy).not.toHaveBeenCalled();
+    expect(harness.removeSandboxRegistryEntryWithReceiptSpy).not.toHaveBeenCalled();
+    expectNoSandboxDelete(harness.runOpenshellSpy);
+  });
+
   it("backs up once, recreates, restores, reapplies policy, and relocks on a successful OpenClaw rebuild", async ({
     onTestFinished,
   }) => {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { InferenceSelection } from "../../inference/selection";
+import type { SandboxInferenceSelection } from "../../inference/sandbox-selection";
 import type { ServingProfileProvenance } from "../../inference/serving/types";
 import type { WebSearchProvider } from "../../inference/web-search";
 import type { DcodeAutoApprovalMode } from "../../onboard/dcode-auto-approval";
@@ -103,6 +104,8 @@ export interface SandboxHostLocalInferenceProvenance {
 
 export interface SandboxEntry extends Partial<InferenceSelection> {
   name: string;
+  /** OpenShell create-time provider/model route selected for this sandbox. */
+  sandboxInference?: SandboxInferenceSelection;
   /** Route-only placeholder created before sandbox creation; never eligible as the default. */
   pendingRouteReservation?: true;
   /** Onboard session that owns a pending reservation, so resume preserves its own row while abandoned reservations stay reconcilable. */

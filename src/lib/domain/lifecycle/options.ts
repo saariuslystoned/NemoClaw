@@ -3,6 +3,10 @@
 
 import { isNonInteractiveEnv } from "../../core/non-interactive";
 import {
+  normalizeSandboxInferenceSelection,
+  type SandboxInferenceSelection,
+} from "../../inference/sandbox-selection";
+import {
   DCODE_AUTO_APPROVAL_MODES,
   type DcodeAutoApprovalMode,
   isDcodeAutoApprovalMode,
@@ -41,6 +45,8 @@ export interface RebuildSandboxOptions {
   dcodeAutoApprovalMode?: DcodeAutoApprovalMode;
   force?: boolean;
   observabilityEnabled?: boolean;
+  /** Internal provider-neutral OpenShell route override; not a public rebuild flag. */
+  sandboxInferenceSelection?: SandboxInferenceSelection | null;
   toolDisclosure?: ToolDisclosure;
   verbose?: boolean;
   yes?: boolean;
@@ -145,9 +151,17 @@ export function normalizeRebuildSandboxOptions(
   if (rawToolDisclosure !== undefined && !toolDisclosure) {
     throw new Error(`toolDisclosure must be one of: ${TOOL_DISCLOSURE_VALUES.join(", ")}.`);
   }
+  const sandboxInferenceSelection =
+    options.sandboxInferenceSelection === undefined
+      ? undefined
+      : normalizeSandboxInferenceSelection(
+          options.sandboxInferenceSelection,
+          "requested sandbox-local inference selection",
+        );
   return {
     ...options,
     ...(dcodeAutoApprovalMode ? { dcodeAutoApprovalMode } : {}),
+    ...(sandboxInferenceSelection === undefined ? {} : { sandboxInferenceSelection }),
     ...(toolDisclosure ? { toolDisclosure } : {}),
   };
 }

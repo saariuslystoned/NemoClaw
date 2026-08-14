@@ -59,6 +59,35 @@ describe("registry", () => {
     expect(data.sandboxes.alpha.nimContainer).toBeNull();
   });
 
+  it("round-trips an atomic sandbox-local inference selection", () => {
+    registry.registerSandbox({
+      name: "alpha",
+      sandboxInference: {
+        provider: "codex-subscription",
+        model: "gpt-5.6-sol",
+      },
+    });
+
+    expect(registry.getSandbox("alpha").sandboxInference).toEqual({
+      provider: "codex-subscription",
+      model: "gpt-5.6-sol",
+    });
+    expect(JSON.parse(fs.readFileSync(regFile, "utf-8")).sandboxes.alpha.sandboxInference).toEqual({
+      provider: "codex-subscription",
+      model: "gpt-5.6-sol",
+    });
+  });
+
+  it("rejects a partial sandbox-local inference selection before persistence", () => {
+    expect(() =>
+      registry.registerSandbox({
+        name: "alpha",
+        sandboxInference: { provider: "codex-subscription" },
+      }),
+    ).toThrow(/must contain a provider and model/i);
+    expect(fs.existsSync(regFile)).toBe(false);
+  });
+
   it("stores rebuild fidelity metadata at registration time", () => {
     registry.registerSandbox({
       name: "alpha",
@@ -262,34 +291,34 @@ describe("registry", () => {
       trustedPrivateHost: "mcp.corp.example",
       allowedIps: ["fd00::40", "10.20.30.40"],
     },
-  ])("rejects $label from durable trusted-private MCP authority (#8267)", ({
-    trustedPrivateHost,
-    allowedIps,
-  }) => {
-    registry.registerSandbox({
-      name: "noncanonical-private-mcp",
-      agent: "hermes",
-      mcp: {
-        bridges: {
-          local: {
-            server: "local",
-            agent: "hermes",
-            adapter: "hermes-config",
-            url: "https://mcp.corp.example/mcp",
-            env: ["LOCAL_MCP_TOKEN"],
-            trustedPrivateHost,
-            allowedIps,
-            providerName: "noncanonical-private-mcp-mcp-local",
-            providerId: "11111111-2222-4333-8444-555555555555",
-            policyName: "mcp-bridge-local",
-            addedAt: new Date(0).toISOString(),
+  ])(
+    "rejects $label from durable trusted-private MCP authority (#8267)",
+    ({ trustedPrivateHost, allowedIps }) => {
+      registry.registerSandbox({
+        name: "noncanonical-private-mcp",
+        agent: "hermes",
+        mcp: {
+          bridges: {
+            local: {
+              server: "local",
+              agent: "hermes",
+              adapter: "hermes-config",
+              url: "https://mcp.corp.example/mcp",
+              env: ["LOCAL_MCP_TOKEN"],
+              trustedPrivateHost,
+              allowedIps,
+              providerName: "noncanonical-private-mcp-mcp-local",
+              providerId: "11111111-2222-4333-8444-555555555555",
+              policyName: "mcp-bridge-local",
+              addedAt: new Date(0).toISOString(),
+            },
           },
         },
-      },
-    });
+      });
 
-    expect(registry.getSandbox("noncanonical-private-mcp").mcp?.bridges?.local).toBeUndefined();
-  });
+      expect(registry.getSandbox("noncanonical-private-mcp").mcp?.bridges?.local).toBeUndefined();
+    },
+  );
 
   it("retains sanitized managed MCP names after the active bridge map is emptied", () => {
     registry.registerSandbox({

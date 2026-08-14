@@ -6,6 +6,10 @@ import {
   type InferenceEndpointSource,
   normalizeInferenceEndpointSource,
 } from "../../inference/selection";
+import {
+  normalizeSandboxInferenceSelection,
+  type SandboxInferenceSelection,
+} from "../../inference/sandbox-selection";
 import { shouldManageDashboardForAgent } from "../../onboard/dashboard-runtime";
 import {
   type DcodeAutoApprovalMode,
@@ -51,6 +55,7 @@ export type RebuildGpuOptOutEntry = {
   model?: string | null;
   preferredInferenceApi?: string | null;
   hostMounts?: import("../../state/registry/types").SandboxHostMount[];
+  sandboxInference?: SandboxInferenceSelection;
 };
 
 // Modern source of truth is the persisted `sandboxGpuMode` string ("0" / "1" /
@@ -114,6 +119,7 @@ export type RebuildRecreateOnboardOpts = {
   recreateProvider: string | null;
   recreateModel: string | null;
   recreatePreferredInferenceApi: string | null;
+  sandboxInferenceSelection?: SandboxInferenceSelection | null;
   fromDockerfile: string | null;
   sandboxGpu: "enable" | "disable" | null;
   sandboxGpuDevice: string | null;
@@ -202,6 +208,10 @@ export function buildRebuildRecreateOnboardOpts(args: {
     recreateProvider: args.sb?.provider ?? null,
     recreateModel: args.sb?.model ?? null,
     recreatePreferredInferenceApi: args.sb?.preferredInferenceApi ?? null,
+    sandboxInferenceSelection: normalizeSandboxInferenceSelection(
+      args.sb?.sandboxInference,
+      "recorded sandbox-local inference selection",
+    ),
     fromDockerfile: args.storedFromDockerfile,
     sandboxGpu: gpuOverrides.sandboxGpu,
     sandboxGpuDevice: gpuOverrides.sandboxGpuDevice,

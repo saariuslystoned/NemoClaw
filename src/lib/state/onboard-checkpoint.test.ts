@@ -67,6 +67,10 @@ function recreateTransaction(): CheckpointSandboxRecreateTransaction {
       },
     },
     targetIntentFingerprint: "c".repeat(64),
+    targetSandboxInference: {
+      provider: "codex-subscription",
+      model: "gpt-5.6-sol",
+    },
     targetGeneration: "22222222-2222-4222-8222-222222222222",
     targetLiveIdentityFingerprint: null,
     phase: "creating",
@@ -399,6 +403,15 @@ describe("checkpoint schema inspection", () => {
   it("rejects malformed recreate journal fingerprints", () => {
     const serialized = serializedRecreateCheckpoint();
     (serialized.sandboxRecreate as Record<string, unknown>).targetIntentFingerprint = "bad";
+
+    expect(inspectCheckpoint(serialized)).toEqual({ status: "corrupt" });
+  });
+
+  it("rejects a partial sandbox-local inference target in the recreate journal", () => {
+    const serialized = serializedRecreateCheckpoint();
+    (serialized.sandboxRecreate as Record<string, unknown>).targetSandboxInference = {
+      provider: "codex-subscription",
+    };
 
     expect(inspectCheckpoint(serialized)).toEqual({ status: "corrupt" });
   });

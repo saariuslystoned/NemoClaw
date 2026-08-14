@@ -10,6 +10,7 @@ import {
   type RebuildSandboxOptions,
 } from "../../domain/lifecycle/options";
 import type { DcodeAutoApprovalMode } from "../../onboard/dcode-auto-approval";
+import type { SandboxInferenceSelection } from "../../inference/sandbox-selection";
 import * as sandboxVersion from "../../sandbox/version";
 import { redact } from "../../security/redact";
 import {
@@ -32,6 +33,7 @@ export function createRebuildCommandContext(
   requestedToolDisclosure: ToolDisclosure | undefined;
   requestedDcodeAutoApprovalMode: DcodeAutoApprovalMode | undefined;
   requestedObservabilityEnabled: boolean | undefined;
+  requestedSandboxInferenceSelection: SandboxInferenceSelection | null | undefined;
   skipConfirm: boolean;
 } {
   const normalized = normalizeRebuildSandboxOptions(options);
@@ -44,6 +46,7 @@ export function createRebuildCommandContext(
     requestedToolDisclosure: normalized.toolDisclosure,
     requestedDcodeAutoApprovalMode: normalized.dcodeAutoApprovalMode,
     requestedObservabilityEnabled: normalized.observabilityEnabled,
+    requestedSandboxInferenceSelection: normalized.sandboxInferenceSelection,
     skipConfirm: normalized.yes === true || normalized.force === true,
     bail: opts.throwOnError
       ? (message: string) => {

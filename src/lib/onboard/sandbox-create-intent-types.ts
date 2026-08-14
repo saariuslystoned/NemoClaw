@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import type { SandboxInferenceSelection } from "../inference/sandbox-selection";
 import type { BaselineExclusionEntry } from "../state/registry";
 import type { SandboxHostMount } from "../state/registry/types";
 import type { DockerGpuRoutePlan } from "./docker-gpu-route";
@@ -48,6 +49,8 @@ export type SandboxCreatePolicyRequest = {
 export type SandboxCreateIntent = {
   readonly sandboxName: string;
   readonly inferenceProvider: string | null;
+  /** Optional OpenShell route selected only inside the created sandbox. */
+  readonly sandboxInference?: SandboxInferenceSelection | null;
   readonly activeMessagingChannels: readonly string[];
   readonly messagingProviderRequests: readonly SandboxCreateMessagingProviderRequest[];
   readonly reusableMessagingProviders: readonly string[];
@@ -70,6 +73,7 @@ export type ResolveSandboxCreateIntentInput = {
   sandboxName: string;
   inferenceProvider?: string | null;
   hostLocalInferenceRouteOnly?: boolean;
+  sandboxInference?: SandboxInferenceSelection | null;
   channels: readonly MessagingChannel[];
   enabledChannels: string[] | null;
   disabledChannelNames: ReadonlySet<string>;

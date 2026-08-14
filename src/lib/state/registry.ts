@@ -7,6 +7,7 @@ import {
   inferenceSelectionRegistryFields,
   normalizeInferenceSelection,
 } from "../inference/selection";
+import { normalizeSandboxInferenceSelection } from "../inference/sandbox-selection";
 import { parseServingProfileProvenance } from "../inference/serving/profile-provenance";
 import { normalizeToolDisclosure } from "../tool-disclosure";
 import {
@@ -155,6 +156,10 @@ export function registerSandbox(
     ) {
       throw new Error("Cannot register a sandbox after its inference route reservation changed");
     }
+    const sandboxInference = normalizeSandboxInferenceSelection(
+      entry.sandboxInference,
+      `sandbox '${entry.name}' inference selection`,
+    );
     const servingProfileProvenance = parseServingProfileProvenance(entry.servingProfileProvenance);
     if (entry.servingProfileProvenance !== undefined && !servingProfileProvenance) {
       throw new Error("Cannot register a sandbox with invalid serving profile provenance");
@@ -207,6 +212,7 @@ export function registerSandbox(
       createdAt: entry.createdAt || new Date().toISOString(),
       servingProfileProvenance: servingProfileProvenance ?? undefined,
       ...inferenceSelectionRegistryFields(entry),
+      ...(sandboxInference ? { sandboxInference } : {}),
       gpuEnabled: entry.gpuEnabled || false,
       hostGpuDetected: entry.hostGpuDetected === true,
       sandboxGpuEnabled: entry.sandboxGpuEnabled === true,

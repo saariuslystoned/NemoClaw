@@ -391,6 +391,7 @@ type OnboardResolvedCreateIntent = {
     };
   };
   readonly hostMounts?: RegistrationSeed["hostMounts"];
+  readonly sandboxInference?: RegistrationSeed["sandboxInference"] | null;
 };
 type OnboardCreateContext = {
   readonly createIntent: OnboardCreateIntent;
@@ -489,6 +490,7 @@ export function createOnboardCreatedSandboxCompletion(
           preferredInferenceApi,
           createIntent?.endpointSource ?? null,
         ),
+        sandboxInference: resolvedCreateIntent.sandboxInference,
         runtimeFields,
         agent,
         agentVersionKnown: !fromDockerfile,

@@ -1,7 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import { isDeepStrictEqual } from "node:util";
 import { loadAgent } from "../../agent/defs";
+import {
+  normalizeSandboxInferenceSelection,
+  type SandboxInferenceSelection,
+} from "../../inference/sandbox-selection";
 import { webSearchProviderForConfig } from "../../inference/web-search";
 import type { DcodeAutoApprovalMode } from "../../onboard/dcode-auto-approval";
 import type { Session } from "../../state/onboard-session";
@@ -32,6 +37,7 @@ export type RebuildTargetConfig = {
   hermesToolGateways: string[];
   hasHermesToolGateways: boolean;
   credentialEnv: string | null;
+  sandboxInferenceSelection: SandboxInferenceSelection | null;
   fromDockerfile: string | null;
   agentDefinition: ReturnType<typeof loadAgent> | null;
 };
@@ -125,11 +131,54 @@ export function prepareRebuildTargetConfig(
   requestedToolDisclosure?: ToolDisclosure,
   allowLegacyManagedImageRecovery = false,
   requestedDcodeAutoApprovalMode?: DcodeAutoApprovalMode,
+  requestedSandboxInferenceSelection?: SandboxInferenceSelection | null,
 ): RebuildTargetConfig | null {
   const resumeConfig = prepareRebuildResumeConfig(sandboxName, sb, rebuildAgent, log, bail);
   if (!resumeConfig) return null;
   const sessionSnapshot = onboardSession.loadSession();
   const sessionMatchesSandbox = sessionSnapshot?.sandboxName === sandboxName;
+  const journaledRecreate = sessionSnapshot?.checkpoint?.sandboxRecreate;
+  const hasJournaledSandboxInference =
+    journaledRecreate?.sandboxName === sandboxName &&
+    Object.prototype.hasOwnProperty.call(journaledRecreate, "targetSandboxInference");
+  let sandboxInferenceSelection: SandboxInferenceSelection | null;
+  try {
+    const journaledSandboxInference = hasJournaledSandboxInference
+      ? normalizeSandboxInferenceSelection(
+          journaledRecreate?.targetSandboxInference,
+          "journaled sandbox-local inference selection",
+        )
+      : undefined;
+    if (
+      requestedSandboxInferenceSelection !== undefined &&
+      journaledSandboxInference !== undefined &&
+      !isDeepStrictEqual(requestedSandboxInferenceSelection, journaledSandboxInference)
+    ) {
+      printRebuildPreflightFailure(
+        "the requested sandbox-local inference selection differs from the active rebuild journal.",
+        "Resume with the journaled selection or repair the transaction before changing its target.",
+        "Sandbox-local inference target changed during rebuild",
+        bail,
+      );
+      return null;
+    }
+    sandboxInferenceSelection = normalizeSandboxInferenceSelection(
+      journaledSandboxInference !== undefined
+        ? journaledSandboxInference
+        : requestedSandboxInferenceSelection !== undefined
+          ? requestedSandboxInferenceSelection
+          : sb.sandboxInference,
+      "recorded sandbox-local inference selection",
+    );
+  } catch (error) {
+    printRebuildPreflightFailure(
+      "sandbox-local inference state is invalid.",
+      error instanceof Error ? error.message : String(error),
+      "Sandbox-local inference selection is invalid",
+      bail,
+    );
+    return null;
+  }
   const durableConfig = resolveRebuildDurableConfig(
     sandboxName,
     sb,
@@ -191,6 +240,7 @@ export function prepareRebuildTargetConfig(
     hermesToolGateways,
     hasHermesToolGateways: hermesGateways.recorded,
     credentialEnv,
+    sandboxInferenceSelection,
     fromDockerfile: dockerfile.path,
     agentDefinition: rebuildAgent && rebuildAgent !== "openclaw" ? loadAgent(rebuildAgent) : null,
   };

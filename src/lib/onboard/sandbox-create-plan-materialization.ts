@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import { sandboxInferenceCreateArgs } from "../inference/sandbox-selection";
 import type { InitialSandboxPolicy } from "./initial-policy";
 import type { MessagingTokenDef } from "./messaging-prep";
 import type {
@@ -262,6 +263,7 @@ export function materializeSandboxCreatePlan({
     ...(driverConfig ? ["--driver-config-json", driverConfig] : []),
     ...intent.gpuCreateArgs,
     ...intent.resourceCreateArgs,
+    ...sandboxInferenceCreateArgs(intent.sandboxInference),
   ];
 
   runProviderPreDeleteCleanup();
@@ -281,6 +283,7 @@ export function materializeSandboxCreatePlan({
   );
   const createProviders = new Set<string>();
   if (intent.inferenceProvider) createProviders.add(intent.inferenceProvider);
+  if (intent.sandboxInference) createProviders.add(intent.sandboxInference.provider);
   for (const provider of messagingProviders) createProviders.add(provider);
   if (intent.hermesToolGateways.length > 0) {
     createProviders.add(getHermesToolGatewayProviderName(intent.sandboxName));

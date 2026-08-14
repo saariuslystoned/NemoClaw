@@ -126,6 +126,12 @@ describe("rebuild replacement target fingerprint", () => {
     { recreateProvider: "compatible-endpoint" },
     { recreateModel: "model-b" },
     { recreatePreferredInferenceApi: "anthropic" },
+    {
+      sandboxInferenceSelection: {
+        provider: "codex-subscription",
+        model: "gpt-5.6-sol",
+      },
+    },
   ] as const)("changes when a recorded replacement input changes [case %#]", (drift) => {
     expect(fingerprintRebuildRecreateTargetIntent({ ...recreateOptions, ...drift })).not.toBe(
       fingerprintRebuildRecreateTargetIntent(recreateOptions),
@@ -266,12 +272,18 @@ describe("rebuild replacement journal", () => {
     vi.restoreAllMocks();
   });
 
-  function open() {
+  function open(
+    targetSandboxInference: RebuildRecreateOnboardOpts["sandboxInferenceSelection"] = null,
+  ) {
     return openRebuildRecreateJournal({
       target: NON_DEFAULT_TARGET,
       expectedGatewayAuthority: STANDALONE_GATEWAY_AUTHORITY,
       agentName: "langchain-deepagents-code",
-      targetIntentFingerprint: fingerprintRebuildRecreateTargetIntent(recreateOptions),
+      targetIntentFingerprint: fingerprintRebuildRecreateTargetIntent({
+        ...recreateOptions,
+        sandboxInferenceSelection: targetSandboxInference,
+      }),
+      targetSandboxInference,
       log: vi.fn(),
     });
   }
@@ -286,6 +298,20 @@ describe("rebuild replacement journal", () => {
     expect(recorded?.sourceLiveIdentityFingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(recorded?.targetIntentFingerprint).toBe(journal.targetIntentFingerprint);
     expect(JSON.stringify(session.checkpoint)).not.toContain(SANDBOX_ID);
+  });
+
+  it("persists a sandbox-local inference target for journaled resume", () => {
+    const selection = {
+      provider: "codex-subscription",
+      model: "gpt-5.6-sol",
+    };
+
+    const first = open(selection);
+    const resumed = open(selection);
+
+    expect(resumed.id).toBe(first.id);
+    expect(resumed.targetSandboxInference).toEqual(selection);
+    expect(session.checkpoint?.sandboxRecreate?.targetSandboxInference).toEqual(selection);
   });
 
   it("selects the exact gateway authority the journal records", () => {

@@ -5,6 +5,7 @@ import {
   listMessagingCredentialMetadata,
   type MessagingCredentialMetadata,
 } from "../messaging/channels";
+import { normalizeSandboxInferenceSelection } from "../inference/sandbox-selection";
 import type { MessagingTokenDef } from "./messaging-prep";
 import { resolveQrSelectedChannels } from "./messaging-state";
 import type {
@@ -132,6 +133,7 @@ export function resolveSandboxCreateIntent({
   sandboxName,
   inferenceProvider,
   hostLocalInferenceRouteOnly = false,
+  sandboxInference,
   channels,
   enabledChannels,
   disabledChannelNames,
@@ -177,6 +179,10 @@ export function resolveSandboxCreateIntent({
   return {
     sandboxName,
     inferenceProvider: normalizedInferenceProvider,
+    sandboxInference: normalizeSandboxInferenceSelection(
+      sandboxInference,
+      `sandbox '${sandboxName}' inference selection`,
+    ),
     activeMessagingChannels,
     messagingProviderRequests: messagingProviderRequests.map((request) => ({ ...request })),
     reusableMessagingProviders: enabledReusableMessagingProviders,

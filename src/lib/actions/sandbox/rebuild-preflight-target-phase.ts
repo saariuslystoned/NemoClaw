@@ -3,6 +3,7 @@
 
 import { randomUUID } from "node:crypto";
 import { CLI_NAME } from "../../cli/branding";
+import type { SandboxInferenceSelection } from "../../inference/sandbox-selection";
 import type { SandboxMessagingPlan } from "../../messaging";
 import { isSandboxBaseImageRefreshRequested } from "../../onboard/base-image-resolution-flow";
 import type { DcodeAutoApprovalMode } from "../../onboard/dcode-auto-approval";
@@ -48,6 +49,7 @@ import {
   type RebuildRoutePreflightReceipt,
 } from "./rebuild-preflight-guards";
 import { disposePreparedBuildContext } from "./rebuild-prepared-image-context";
+import { preflightSandboxInferenceSelection } from "./rebuild-sandbox-inference-preflight";
 import {
   hydrateMessagingConfigForRebuild,
   preflightAuthoritativeOnboardRuntime,
@@ -152,6 +154,7 @@ export async function prepareRebuildTargetPreflights(args: {
   requestedToolDisclosure?: ToolDisclosure;
   requestedDcodeAutoApprovalMode?: DcodeAutoApprovalMode;
   requestedObservabilityEnabled?: boolean;
+  requestedSandboxInferenceSelection?: SandboxInferenceSelection | null;
   allowLegacyManagedImageRecovery?: boolean;
   preparedBackupRecovery?: boolean;
   log: RebuildLog;
@@ -165,6 +168,7 @@ export async function prepareRebuildTargetPreflights(args: {
     requestedToolDisclosure,
     requestedDcodeAutoApprovalMode,
     requestedObservabilityEnabled,
+    requestedSandboxInferenceSelection,
     allowLegacyManagedImageRecovery,
     preparedBackupRecovery,
     log,
@@ -182,6 +186,7 @@ export async function prepareRebuildTargetPreflights(args: {
     requestedToolDisclosure,
     allowLegacyManagedImageRecovery,
     requestedDcodeAutoApprovalMode,
+    requestedSandboxInferenceSelection,
   );
   if (!targetConfig) return null;
   const { resumeConfig, durableConfig, credentialEnv, fromDockerfile } = targetConfig;
@@ -235,6 +240,7 @@ export async function prepareRebuildTargetPreflights(args: {
     requestedObservabilityEnabled ?? recreateOptions.observabilityEnabled;
   recreateOptions.observabilityRequestedExplicitly = requestedObservabilityEnabled !== undefined;
   stageRecordedManagedVllmIntent(recreateOptions, sandboxEntry, resumeConfig);
+  recreateOptions.sandboxInferenceSelection = targetConfig.sandboxInferenceSelection;
   if (
     !stageRebuildHermesDashboardConfig(
       rebuildAgent,
@@ -301,6 +307,9 @@ export async function prepareRebuildTargetPreflights(args: {
   });
   if (!gatewayRecovered) return null;
   if (!checkRebuildGatewaySchemaPreflight(sandboxName, sandboxEntry, bail)) return null;
+  if (!preflightSandboxInferenceSelection(targetConfig.sandboxInferenceSelection, log, bail)) {
+    return null;
+  }
 
   const rebuildsDcodeSandbox = isDcodeRebuildAgent(rebuildAgent);
   const rebuildsManagedWorkload = recreateOptions.managedWorkloadRebuild !== undefined;
