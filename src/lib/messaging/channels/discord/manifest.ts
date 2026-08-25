@@ -197,9 +197,13 @@ export const discordManifest = {
       integrityByVersion: {
         "2026.7.1":
           "sha512-tZfdC1YA8oVLvc2BK1w0F6rUljS5ugCOp2uWe0vPsbG1fbzVVIO4V32RoqZznGHe5u2R9u4n1aV5Z/qa1m2oFg==",
+        "2026.8.1-beta.3":
+          "sha512-UNOPT6L4yKXck3ROD5S/+18D5PPJMSHhPDTz+VVX1M09dtB0a35+DDjFGF3zFATvRwK3P9VxTcFR9dMYJ3HqVg==",
       },
       tarballUrlByVersion: {
         "2026.7.1": "https://registry.npmjs.org/@openclaw/discord/-/discord-2026.7.1.tgz",
+        "2026.8.1-beta.3":
+          "https://registry.npmjs.org/@openclaw/discord/-/discord-2026.8.1-beta.3.tgz",
       },
       required: true,
     },

@@ -11,8 +11,10 @@ import {
   applyMessagingBuildPhase,
   OPENCLAW_MESSAGING_PLUGIN_ARCHIVE_PROVENANCE_POLICY,
   readMessagingBuildPlanFromEnv,
+  reviewedOpenClawPluginIntegrityByPackageSpec,
   reviewedOpenClawPluginTarballUrlByPackageSpec,
 } from "../src/lib/messaging/applier/build/messaging-build-applier.mts";
+import { discordManifest } from "../src/lib/messaging/channels/discord/manifest";
 import { testTimeout } from "./helpers/timeouts";
 import { withLegacyMessagingPlanEnvDirect } from "./messaging-plan-test-helper";
 
@@ -90,9 +92,11 @@ describe("messaging-build-applier.mts: plugin archive integrity", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "nemoclaw-hermes-applier-boundary-"));
     const messagingRoot = path.join(root, "src", "lib", "messaging");
     try {
-      [...dockerfile.matchAll(
-        /^COPY (src\/lib\/messaging\/|scripts\/lib\/(?:openclaw-npm-remediation|reviewed-npm-archive)\.mts) (\/\S+)$/gm,
-      )].forEach((copy) => {
+      [
+        ...dockerfile.matchAll(
+          /^COPY (src\/lib\/messaging\/|scripts\/lib\/(?:openclaw-npm-remediation|reviewed-npm-archive)\.mts) (\/\S+)$/gm,
+        ),
+      ].forEach((copy) => {
         const source = copy[1] ?? "";
         const destination = copy[2] ?? "";
         const sourcePath = path.join(REPO_ROOT, source);
@@ -175,6 +179,19 @@ describe("messaging-build-applier.mts: plugin archive integrity", () => {
     },
     testTimeout(15_000),
   );
+
+  it("resolves reviewed Discord beta provenance from the exact OpenClaw version", () => {
+    const env = { OPENCLAW_VERSION: "2026.8.1-beta.3" };
+
+    expect(reviewedOpenClawPluginIntegrityByPackageSpec(env, [discordManifest])).toEqual({
+      "@openclaw/discord@2026.8.1-beta.3":
+        "sha512-UNOPT6L4yKXck3ROD5S/+18D5PPJMSHhPDTz+VVX1M09dtB0a35+DDjFGF3zFATvRwK3P9VxTcFR9dMYJ3HqVg==",
+    });
+    expect(reviewedOpenClawPluginTarballUrlByPackageSpec(env, [discordManifest])).toEqual({
+      "@openclaw/discord@2026.8.1-beta.3":
+        "https://registry.npmjs.org/@openclaw/discord/-/discord-2026.8.1-beta.3.tgz",
+    });
+  });
 
   it("pins the registry tarball URL for every trusted built-in messaging plugin", () => {
     expect(reviewedOpenClawPluginTarballUrlByPackageSpec({ OPENCLAW_VERSION: "2026.7.1" })).toEqual(
