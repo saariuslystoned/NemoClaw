@@ -692,7 +692,7 @@ describe("messaging-build-applier.mts: agent-install", () => {
         "npm|pack|https://registry.npmjs.org/@openclaw/discord/-/discord-2026.7.1.tgz|--pack-destination",
       );
       expect(trace).toContain("plugins|install|npm-pack:");
-      expect(trace).toContain("discord-2026.7.1.tgz|ignore-scripts=true/true");
+      expect(trace).toContain("discord-2026.7.1.tgz|--force|ignore-scripts=true/true");
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -880,35 +880,33 @@ describe("messaging-build-applier.mts: agent-install", () => {
     }
   });
 
-  it.each(
+  it.each([
     [
-        [
-          "@openclaw/discord@2026.7.1",
-          "https://registry.npmjs.org/@openclaw/discord/-/discord-2026.7.1.tgz",
-          "discord-2026.7.1.tgz",
-        ],
-        [
-          "@tencent-weixin/openclaw-weixin@2.4.3",
-          "https://registry.npmjs.org/@tencent-weixin/openclaw-weixin/-/openclaw-weixin-2.4.3.tgz",
-          "openclaw-weixin-2.4.3.tgz",
-        ],
-        [
-          "@openclaw/slack@2026.7.1",
-          "https://registry.npmjs.org/@openclaw/slack/-/slack-2026.7.1.tgz",
-          "slack-2026.7.1.tgz",
-        ],
-        [
-          "@openclaw/whatsapp@2026.7.1",
-          "https://registry.npmjs.org/@openclaw/whatsapp/-/whatsapp-2026.7.1.tgz",
-          "whatsapp-2026.7.1.tgz",
-        ],
-        [
-          "@openclaw/msteams@2026.7.1",
-          "https://registry.npmjs.org/@openclaw/msteams/-/msteams-2026.7.1.tgz",
-          "msteams-2026.7.1.tgz",
-        ],
-    ] as const,
-  )(
+      "@openclaw/discord@2026.7.1",
+      "https://registry.npmjs.org/@openclaw/discord/-/discord-2026.7.1.tgz",
+      "discord-2026.7.1.tgz",
+    ],
+    [
+      "@tencent-weixin/openclaw-weixin@2.4.3",
+      "https://registry.npmjs.org/@tencent-weixin/openclaw-weixin/-/openclaw-weixin-2.4.3.tgz",
+      "openclaw-weixin-2.4.3.tgz",
+    ],
+    [
+      "@openclaw/slack@2026.7.1",
+      "https://registry.npmjs.org/@openclaw/slack/-/slack-2026.7.1.tgz",
+      "slack-2026.7.1.tgz",
+    ],
+    [
+      "@openclaw/whatsapp@2026.7.1",
+      "https://registry.npmjs.org/@openclaw/whatsapp/-/whatsapp-2026.7.1.tgz",
+      "whatsapp-2026.7.1.tgz",
+    ],
+    [
+      "@openclaw/msteams@2026.7.1",
+      "https://registry.npmjs.org/@openclaw/msteams/-/msteams-2026.7.1.tgz",
+      "msteams-2026.7.1.tgz",
+    ],
+  ] as const)(
     "runs pinned installs during agent-install without doctor env injection [case %#]",
     async (packageSpec, tarballUrl, archiveName) => {
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nemoclaw-openclaw-message-plugins-"));
@@ -990,7 +988,7 @@ describe("messaging-build-applier.mts: agent-install", () => {
         expect(trace).toContain(`npm|view|${packageSpec}|dist.tarball`);
         expect(trace).toContain(`npm|pack|${tarballUrl}|--pack-destination`);
         expect(trace).toContain("plugins|install|npm-pack:");
-        expect(trace).toContain(`${archiveName}||||`);
+        expect(trace).toContain(`${archiveName}|--force|||`);
 
         expect(trace).toContain(
           "verify|/usr/local/lib/nemoclaw/wechat-runtime/package-lock.json|/sandbox/.openclaw/npm/projects",
@@ -1197,7 +1195,7 @@ describe("messaging-build-applier.mts: agent-install", () => {
         'fs.appendFileSync(process.env.OPENCLAW_TRACE, `${args.join("|")}|${process.env.DISCORD_BOT_TOKEN || ""}|${process.env.BRAVE_API_KEY || ""}\\n`);',
         'if (args[0] === "plugins" && args[1] === "install") {',
         '  if (!args[2].startsWith("npm-pack:") || !args[2].endsWith("discord-2026.7.1.tgz")) process.exit(41);',
-        "  if (args.length !== 3) process.exit(47);",
+        '  if (args.length !== 4 || args[3] !== "--force") process.exit(47);',
         "  process.exit(0);",
         "}",
         'if (args[0] === "doctor" && args[1] === "--fix" && args[2] === "--non-interactive") {',

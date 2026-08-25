@@ -787,8 +787,14 @@ function installOpenClawPluginPackages(installs: readonly OpenClawPluginInstall[
       // which fails the trusted-official-install check gating openKeyedStore
       // on OpenClaw >= 2026.6.10 and crash-loops channel plugins that use
       // keyed state (e.g. WhatsApp). npm-pack installs always record the
-      // exact resolved version, so `--pin` is not needed.
-      runCommand(["openclaw", "plugins", "install", `npm-pack:${packed.archivePath}`], installEnv);
+      // exact resolved version, so `--pin` is not needed. OpenClaw Beta.3
+      // requires an explicit acknowledgement for non-ClawHub archives; this
+      // `--force` applies only after the committed registry URL, npm SRI, and
+      // packed bytes have all been verified above.
+      runCommand(
+        ["openclaw", "plugins", "install", `npm-pack:${packed.archivePath}`, "--force"],
+        installEnv,
+      );
       if (install.runtimeLock) {
         const openClawVersion = sanitizeOptionalString(env.OPENCLAW_VERSION);
         if (!openClawVersion) {

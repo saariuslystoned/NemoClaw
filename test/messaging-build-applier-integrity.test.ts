@@ -172,7 +172,7 @@ describe("messaging-build-applier.mts: plugin archive integrity", () => {
         expect(trace).toContain("npm|view|@openclaw/slack@2026.7.1|dist.tarball");
         expect(trace).toContain(`npm|pack|${OPENCLAW_SLACK_2026_7_1_TARBALL}|--pack-destination`);
         expect(trace).toContain("openclaw|plugins|install|npm-pack:");
-        expect(trace).toContain("slack-2026.7.1.tgz|");
+        expect(trace).toContain("slack-2026.7.1.tgz|--force");
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
       }
