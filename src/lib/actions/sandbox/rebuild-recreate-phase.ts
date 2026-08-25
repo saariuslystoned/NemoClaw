@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import { isDeepStrictEqual } from "node:util";
+
 import { CLI_NAME } from "../../cli/branding";
 import { RD as _RD, R } from "../../cli/terminal-style";
 import { MessagingSetupApplier, type SandboxMessagingPlan } from "../../messaging";
@@ -69,6 +71,118 @@ export interface RebuildRecreatePhaseInput {
   onCreated: () => void;
   log: RebuildLog;
   bail: RebuildBail;
+}
+
+type RebuildReservationRebindResult = "not-needed" | "rebound" | "rejected";
+
+/**
+ * Transfer one already-preflighted pending inference reservation to the fresh
+ * inner onboarding session. The outer rebuild replaces the retired session
+ * before calling onboard --resume, so a failed stale-sandbox recreate can
+ * otherwise leave the exact recorded route owned by the prior session. Keep
+ * this transfer behind the one-shot provider recovery receipt and require the
+ * receipt, target, and durable registry row to agree exactly.
+ */
+function rebindPendingRebuildInferenceReservation(input: {
+  sandboxName: string;
+  session: Session | null;
+  resumeConfig: RebuildResumeConfig;
+  recreateOptions: RebuildRecreateOnboardOpts;
+  credentialEnv: string | null;
+}): RebuildReservationRebindResult {
+  const { sandboxName, session, resumeConfig, recreateOptions, credentialEnv } = input;
+  const receipt = recreateOptions.providerRecoveryReceipt;
+  if (!receipt) return "not-needed";
+
+  const sessionId = session?.sessionId?.trim() ?? "";
+  const desiredRoute = registry.normalizeSandboxInferenceRouteSelection({
+    provider: resumeConfig.provider,
+    model: resumeConfig.model,
+    endpointUrl: resumeConfig.endpointUrl,
+    endpointSource: recreateOptions.endpointSource,
+    credentialEnv,
+    preferredInferenceApi: resumeConfig.preferredInferenceApi,
+    compatibleEndpointReasoning: resumeConfig.compatibleEndpointReasoning,
+    compatibleEndpointReasoningEffort: resumeConfig.compatibleEndpointReasoningEffort,
+    nimContainer: resumeConfig.nimContainer,
+  });
+  if (
+    !sessionId ||
+    receipt.sessionId !== null ||
+    !receipt.nonce?.trim() ||
+    !Number.isFinite(receipt.expiresAtMs) ||
+    Date.now() > receipt.expiresAtMs ||
+    receipt.sandboxName !== sandboxName ||
+    receipt.gatewayName !== recreateOptions.targetGatewayName ||
+    receipt.provider !== desiredRoute.provider ||
+    receipt.model !== desiredRoute.model ||
+    receipt.route.source !== "registry" ||
+    receipt.route.provider !== desiredRoute.provider ||
+    receipt.route.model !== desiredRoute.model ||
+    receipt.route.endpointUrl !== desiredRoute.endpointUrl ||
+    (receipt.route.endpointSource ?? null) !== (desiredRoute.endpointSource ?? null) ||
+    receipt.route.preferredInferenceApi !== desiredRoute.preferredInferenceApi ||
+    recreateOptions.recreateProvider !== desiredRoute.provider ||
+    recreateOptions.recreateModel !== desiredRoute.model ||
+    recreateOptions.recreatePreferredInferenceApi !== desiredRoute.preferredInferenceApi ||
+    resumeConfig.credentialEnv !== credentialEnv
+  ) {
+    return "rejected";
+  }
+
+  let current: registry.SandboxEntry | null;
+  try {
+    current = registry.getSandbox(sandboxName);
+  } catch {
+    return "rejected";
+  }
+  if (!current || current.pendingRouteReservation !== true) return "not-needed";
+  if (
+    current.name !== sandboxName ||
+    current.gatewayName !== recreateOptions.targetGatewayName ||
+    (current.gatewayPort !== undefined &&
+      current.gatewayPort !== recreateOptions.targetGatewayPort) ||
+    !isDeepStrictEqual(
+      registry.normalizeSandboxInferenceRouteSelection({
+        provider: current.provider ?? null,
+        model: current.model ?? null,
+        endpointUrl: current.endpointUrl ?? null,
+        endpointSource: current.endpointSource ?? null,
+        credentialEnv: current.credentialEnv ?? null,
+        preferredInferenceApi: current.preferredInferenceApi ?? null,
+        compatibleEndpointReasoning: current.compatibleEndpointReasoning ?? null,
+        compatibleEndpointReasoningEffort: current.compatibleEndpointReasoningEffort ?? null,
+        nimContainer: current.nimContainer ?? null,
+      }),
+      desiredRoute,
+    )
+  ) {
+    return "rejected";
+  }
+  if (current.reservationSessionId === sessionId) return "not-needed";
+
+  try {
+    const reserved = registry.reserveSandboxInferenceRoute(sandboxName, {
+      ...desiredRoute,
+      gatewayName: recreateOptions.targetGatewayName,
+      gatewayPort: recreateOptions.targetGatewayPort,
+      ...(typeof current.openshellDriver === "string"
+        ? { openshellDriver: current.openshellDriver }
+        : {}),
+      reservationSessionId: sessionId,
+      ...(current.hostLocalInferenceReceipt === undefined
+        ? {}
+        : { hostLocalInferenceReceipt: current.hostLocalInferenceReceipt }),
+      ...(current.hostLocalInferenceProvenance === undefined
+        ? {}
+        : {
+            hostLocalInferenceProvenance: current.hostLocalInferenceProvenance,
+          }),
+    });
+    return reserved ? "rebound" : "rejected";
+  } catch {
+    return "rejected";
+  }
 }
 
 /**
@@ -285,6 +399,21 @@ export async function runRebuildRecreatePhase(input: RebuildRecreatePhaseInput):
   const restoreRebuildBaseImageOverride =
     pinRebuildAgentBaseImageForRecreate(rebuildBaseImagePreflight);
   try {
+    const reservationRebind = rebindPendingRebuildInferenceReservation({
+      sandboxName,
+      session: sessionAfter,
+      resumeConfig,
+      recreateOptions,
+      credentialEnv: rebuildCredentialEnv,
+    });
+    if (reservationRebind === "rejected") {
+      throw new Error(
+        "Pending rebuild inference route reservation did not match the authoritative replacement session.",
+      );
+    }
+    if (reservationRebind === "rebound") {
+      log("Rebound pending inference route reservation to the replacement session");
+    }
     await rebuildOnboardDependencies.onboard({
       ...recreateOptions,
       rebuildGatewayAuthority,

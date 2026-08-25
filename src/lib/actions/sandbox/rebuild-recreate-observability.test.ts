@@ -10,6 +10,8 @@ import { deriveCheckpointFromSession } from "../../state/onboard-checkpoint-migr
 import type { CheckpointGatewayAuthority } from "../../state/onboard-checkpoint-types";
 import type { Session } from "../../state/onboard-session";
 import * as onboardSession from "../../state/onboard-session";
+import { mintProviderRecoveryReceipt } from "../../onboard/rebuild-route-handoff";
+import * as registry from "../../state/registry";
 import type { RebuildDurableConfig } from "./rebuild-durable-config";
 import type { RebuildRecreateOnboardOpts } from "./rebuild-gpu-opt-out";
 import { rebuildOnboardDependencies } from "./rebuild-onboard-dependencies";
@@ -264,6 +266,153 @@ describe("runRebuildRecreatePhase handoff", () => {
     } finally {
       onboardSpy.mockRestore();
     }
+  });
+
+  it("rebinds an exact pending route reservation to the replacement session before onboard", async () => {
+    const route = {
+      provider: "compatible-endpoint",
+      model: "nemotron",
+      endpointUrl: "http://host.openshell.internal:8000/v1",
+      endpointSource: "inference-set" as const,
+      preferredInferenceApi: "openai-completions",
+      source: "registry" as const,
+    };
+    const receipt = mintProviderRecoveryReceipt(
+      {
+        sandboxName: "alpha",
+        gatewayName: "nemoclaw",
+        provider: route.provider,
+        model: route.model,
+        route,
+      },
+      { nonce: "replacement-session-route", expiresAtMs: Date.now() + 60_000 },
+    );
+    vi.spyOn(registry, "getSandbox").mockReturnValue({
+      name: "alpha",
+      createdAt: "2026-07-28T00:00:00.000Z",
+      pendingRouteReservation: true,
+      reservationSessionId: "retired-session",
+      provider: route.provider,
+      model: route.model,
+      endpointUrl: route.endpointUrl,
+      endpointSource: route.endpointSource,
+      credentialEnv: "COMPATIBLE_API_KEY",
+      preferredInferenceApi: route.preferredInferenceApi,
+      gatewayName: "nemoclaw",
+      openshellDriver: "docker",
+    });
+    const reserveSpy = vi.spyOn(registry, "reserveSandboxInferenceRoute").mockReturnValue(true);
+    let observedSessionId: string | undefined;
+    vi.spyOn(rebuildOnboardDependencies, "onboard").mockImplementation(async () => {
+      observedSessionId = onboardSession.loadSession()?.sessionId;
+      expect(reserveSpy).toHaveBeenCalledOnce();
+    });
+
+    await expect(
+      runRebuildRecreatePhase(
+        makeInput({
+          resumeConfig: {
+            ...resumeConfig,
+            provider: route.provider,
+            model: route.model,
+            credentialEnv: "COMPATIBLE_API_KEY",
+            preferredInferenceApi: route.preferredInferenceApi,
+            endpointUrl: route.endpointUrl,
+          },
+          credentialEnv: "COMPATIBLE_API_KEY",
+          recreateOptions: {
+            ...recreateOptions,
+            endpointSource: route.endpointSource,
+            recreateProvider: route.provider,
+            recreateModel: route.model,
+            recreatePreferredInferenceApi: route.preferredInferenceApi,
+            providerRecoveryReceipt: receipt,
+          },
+        }),
+      ),
+    ).resolves.toBe(true);
+
+    expect(observedSessionId).toBeTruthy();
+    expect(observedSessionId).not.toBe("retired-session");
+    expect(reserveSpy).toHaveBeenCalledWith("alpha", {
+      provider: route.provider,
+      model: route.model,
+      endpointUrl: route.endpointUrl,
+      endpointSource: route.endpointSource,
+      credentialEnv: "COMPATIBLE_API_KEY",
+      preferredInferenceApi: route.preferredInferenceApi,
+      gatewayName: "nemoclaw",
+      gatewayPort: 8080,
+      openshellDriver: "docker",
+      reservationSessionId: observedSessionId,
+    });
+  });
+
+  it("refuses a mismatched pending route reservation before inner onboard", async () => {
+    const route = {
+      provider: "compatible-endpoint",
+      model: "nemotron",
+      endpointUrl: "http://host.openshell.internal:8000/v1",
+      endpointSource: "inference-set" as const,
+      preferredInferenceApi: "openai-completions",
+      source: "registry" as const,
+    };
+    const receipt = mintProviderRecoveryReceipt(
+      {
+        sandboxName: "alpha",
+        gatewayName: "nemoclaw",
+        provider: route.provider,
+        model: route.model,
+        route,
+      },
+      {
+        nonce: "mismatched-replacement-route",
+        expiresAtMs: Date.now() + 60_000,
+      },
+    );
+    vi.spyOn(registry, "getSandbox").mockReturnValue({
+      name: "alpha",
+      createdAt: "2026-07-28T00:00:00.000Z",
+      pendingRouteReservation: true,
+      reservationSessionId: "retired-session",
+      provider: route.provider,
+      model: route.model,
+      endpointUrl: "http://unexpected.example/v1",
+      endpointSource: route.endpointSource,
+      credentialEnv: "COMPATIBLE_API_KEY",
+      preferredInferenceApi: route.preferredInferenceApi,
+      gatewayName: "nemoclaw",
+      gatewayPort: 8080,
+    });
+    const reserveSpy = vi.spyOn(registry, "reserveSandboxInferenceRoute");
+    const onboardSpy = vi.spyOn(rebuildOnboardDependencies, "onboard");
+    const input = makeInput({
+      resumeConfig: {
+        ...resumeConfig,
+        provider: route.provider,
+        model: route.model,
+        credentialEnv: "COMPATIBLE_API_KEY",
+        preferredInferenceApi: route.preferredInferenceApi,
+        endpointUrl: route.endpointUrl,
+      },
+      credentialEnv: "COMPATIBLE_API_KEY",
+      recreateOptions: {
+        ...recreateOptions,
+        endpointSource: route.endpointSource,
+        recreateProvider: route.provider,
+        recreateModel: route.model,
+        recreatePreferredInferenceApi: route.preferredInferenceApi,
+        providerRecoveryReceipt: receipt,
+      },
+    });
+
+    await expect(runRebuildRecreatePhase(input)).rejects.toThrow(
+      "bail: Recreate failed (stale-sandbox recovery).",
+    );
+
+    expect(reserveSpy).not.toHaveBeenCalled();
+    expect(onboardSpy).not.toHaveBeenCalled();
+    expect(input.registryRollback.restoreForRetry).toHaveBeenCalledOnce();
   });
 
   it("carries the recreate host mounts into the session inner onboard resumes (#9451)", async () => {
