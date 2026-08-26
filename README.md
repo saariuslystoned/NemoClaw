@@ -12,6 +12,8 @@
 NVIDIA NemoClaw is an open source reference stack for running supported AI agents more safely inside [NVIDIA OpenShell](https://github.com/NVIDIA/OpenShell) sandboxes.
 It provides guided onboarding, managed inference, network policy, managed integrations, snapshots, and lifecycle operations through the NemoClaw CLI and its agent-specific aliases.
 
+Users of the `saariuslystoned` downstream should follow [SAARI_DOWNSTREAM.md](SAARI_DOWNSTREAM.md) for the maintained NemoClaw/OpenShell release pair, subscription-backed sandbox roles, and upgrade contract.
+
 **Supported agents:**
 
 - [OpenClaw](https://openclaw.ai) (default)
