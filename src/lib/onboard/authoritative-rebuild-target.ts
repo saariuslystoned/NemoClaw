@@ -12,6 +12,7 @@ import {
   validateRebuildProviderReconfigureHandoff,
 } from "./rebuild-route-handoff";
 import type { OnboardOptions } from "./types";
+import type { CheckpointSandboxRecreateTransaction } from "../state/onboard-checkpoint-types";
 
 export type AuthoritativeOnboardGatewayBinding = { name: string; port: number };
 
@@ -21,8 +22,13 @@ export function authoritativeRebuildSandboxFlowOptions(
     | "authoritativeResumeConfig"
     | "policyTier"
     | "rebuildPolicyPresets"
+    | "recreateJournalTargetIntentFingerprint"
     | "sandboxInferenceSelection"
   >,
+  recreateTransaction: Pick<
+    CheckpointSandboxRecreateTransaction,
+    "targetIntentFingerprint" | "targetSandboxInference"
+  > | null = null,
 ): {
   authoritativeResumeConfig: boolean;
   authoritativePolicyTier?: string | null;
@@ -30,14 +36,37 @@ export function authoritativeRebuildSandboxFlowOptions(
   sandboxInferenceSelection?: NonNullable<OnboardOptions["sandboxInferenceSelection"]>;
 } {
   if (opts.authoritativeResumeConfig !== true) return { authoritativeResumeConfig: false };
+  let sandboxInferenceSelection = opts.sandboxInferenceSelection ?? null;
+  if (opts.recreateJournalTargetIntentFingerprint) {
+    if (
+      !recreateTransaction ||
+      recreateTransaction.targetIntentFingerprint !== opts.recreateJournalTargetIntentFingerprint
+    ) {
+      throw new Error(
+        "Authoritative rebuild inference handoff does not match the active recreate journal.",
+      );
+    }
+    const journaledSelection = recreateTransaction.targetSandboxInference ?? null;
+    if (
+      sandboxInferenceSelection &&
+      (!journaledSelection ||
+        journaledSelection.provider !== sandboxInferenceSelection.provider ||
+        journaledSelection.model !== sandboxInferenceSelection.model)
+    ) {
+      throw new Error(
+        "Authoritative rebuild inference selection changed after the recreate journal was opened.",
+      );
+    }
+    sandboxInferenceSelection = journaledSelection;
+  }
   return {
     authoritativeResumeConfig: true,
     authoritativePolicyTier: opts.policyTier ?? null,
     ...(Array.isArray(opts.rebuildPolicyPresets)
       ? { rebuildPolicyPresets: [...opts.rebuildPolicyPresets] }
       : {}),
-    ...(opts.sandboxInferenceSelection
-      ? { sandboxInferenceSelection: { ...opts.sandboxInferenceSelection } }
+    ...(sandboxInferenceSelection
+      ? { sandboxInferenceSelection: { ...sandboxInferenceSelection } }
       : {}),
   };
 }

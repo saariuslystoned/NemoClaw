@@ -3233,7 +3233,10 @@ async function runOnboard(opts: OnboardOptions = {}): Promise<void> {
           gatewayName: GATEWAY_NAME,
           hermesPortableLifecycle:
             lockedRuntime.portableRuntimeContext !== null && agent?.name === "hermes",
-          ...authoritativeRebuildTarget.authoritativeRebuildSandboxFlowOptions(opts),
+          ...authoritativeRebuildTarget.authoritativeRebuildSandboxFlowOptions(
+            opts,
+            onboardSession.loadSession()?.checkpoint?.sandboxRecreate ?? null,
+          ),
           recreateJournalTargetIntentFingerprint:
             opts.recreateJournalTargetIntentFingerprint ?? null,
           resumeAgentChanged,

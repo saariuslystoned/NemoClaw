@@ -38,6 +38,7 @@ describe("authoritative rebuild sandbox flow options", () => {
       authoritativeResumeConfig: true,
       policyTier: "balanced",
       rebuildPolicyPresets,
+      recreateJournalTargetIntentFingerprint: null,
       sandboxInferenceSelection,
     });
 
@@ -54,12 +55,64 @@ describe("authoritative rebuild sandbox flow options", () => {
     expect(projected.sandboxInferenceSelection).not.toBe(sandboxInferenceSelection);
   });
 
+  it("rehydrates the route from the matching recreate journal", () => {
+    expect(
+      authoritativeRebuildSandboxFlowOptions(
+        {
+          authoritativeResumeConfig: true,
+          policyTier: null,
+          rebuildPolicyPresets: [],
+          recreateJournalTargetIntentFingerprint: "intent-1",
+          sandboxInferenceSelection: undefined,
+        },
+        {
+          targetIntentFingerprint: "intent-1",
+          targetSandboxInference: {
+            provider: "codex-subscription",
+            model: "gpt-5.6-sol",
+          },
+        },
+      ).sandboxInferenceSelection,
+    ).toEqual({ provider: "codex-subscription", model: "gpt-5.6-sol" });
+  });
+
+  it("rejects a missing, mismatched, or route-drifted recreate journal", () => {
+    const options = {
+      authoritativeResumeConfig: true,
+      policyTier: null,
+      rebuildPolicyPresets: [],
+      recreateJournalTargetIntentFingerprint: "intent-1",
+      sandboxInferenceSelection: {
+        provider: "codex-subscription",
+        model: "gpt-5.6-sol",
+      },
+    };
+
+    expect(() => authoritativeRebuildSandboxFlowOptions(options)).toThrow(/active recreate journal/);
+    expect(() =>
+      authoritativeRebuildSandboxFlowOptions(options, {
+        targetIntentFingerprint: "other-intent",
+        targetSandboxInference: options.sandboxInferenceSelection,
+      }),
+    ).toThrow(/active recreate journal/);
+    expect(() =>
+      authoritativeRebuildSandboxFlowOptions(options, {
+        targetIntentFingerprint: "intent-1",
+        targetSandboxInference: {
+          provider: "codex-subscription",
+          model: "gpt-5.6-terra",
+        },
+      }),
+    ).toThrow(/selection changed/);
+  });
+
   it("ignores policy and sandbox inference state outside an authoritative rebuild", () => {
     expect(
       authoritativeRebuildSandboxFlowOptions({
         authoritativeResumeConfig: false,
         policyTier: "balanced",
         rebuildPolicyPresets: ["mcp-bridge-fake"],
+        recreateJournalTargetIntentFingerprint: null,
         sandboxInferenceSelection: {
           provider: "codex-subscription",
           model: "gpt-5.6-sol",
