@@ -9,6 +9,7 @@ import {
 } from "../../inference/sandbox-selection";
 import { webSearchProviderForConfig } from "../../inference/web-search";
 import type { DcodeAutoApprovalMode } from "../../onboard/dcode-auto-approval";
+import { resolvePinnedBrainProfileForSandbox } from "../../operator/brain-profiles";
 import type { Session } from "../../state/onboard-session";
 import * as onboardSession from "../../state/onboard-session";
 import type { ToolDisclosure } from "../../tool-disclosure";
@@ -162,13 +163,16 @@ export function prepareRebuildTargetConfig(
       );
       return null;
     }
-    sandboxInferenceSelection = normalizeSandboxInferenceSelection(
-      journaledSandboxInference !== undefined
-        ? journaledSandboxInference
-        : requestedSandboxInferenceSelection !== undefined
-          ? requestedSandboxInferenceSelection
-          : sb.sandboxInference,
-      "recorded sandbox-local inference selection",
+    sandboxInferenceSelection = resolvePinnedBrainProfileForSandbox(
+      sandboxName,
+      normalizeSandboxInferenceSelection(
+        journaledSandboxInference !== undefined
+          ? journaledSandboxInference
+          : requestedSandboxInferenceSelection !== undefined
+            ? requestedSandboxInferenceSelection
+            : sb.sandboxInference,
+        "recorded sandbox-local inference selection",
+      ),
     );
   } catch (error) {
     printRebuildPreflightFailure(

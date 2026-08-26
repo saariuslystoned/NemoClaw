@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { resolveBrainProfile } from "./brain-profiles";
+import { resolveBrainProfile, resolvePinnedBrainProfileForSandbox } from "./brain-profiles";
 
 describe("local brain profiles", () => {
   it.each([
@@ -24,5 +24,27 @@ describe("local brain profiles", () => {
     expect(() => resolveBrainProfile(" ")).toThrow(
       "Brain profile must be one of: forge, ranger, spark.",
     );
+  });
+
+  it("restores a missing maintained role route without consulting a gateway default", () => {
+    expect(resolvePinnedBrainProfileForSandbox("FORGE", null)).toEqual({
+      provider: "codex-subscription",
+      model: "gpt-5.6-sol",
+    });
+  });
+
+  it("rejects a mismatched maintained role route", () => {
+    expect(() =>
+      resolvePinnedBrainProfileForSandbox("forge", {
+        provider: "codex-subscription",
+        model: "gpt-5.6-terra",
+      }),
+    ).toThrow("Sandbox 'forge' is pinned to codex-subscription/gpt-5.6-sol");
+  });
+
+  it("leaves unrelated sandbox routes unchanged", () => {
+    const recorded = { provider: "compatible-endpoint", model: "custom-model" };
+    expect(resolvePinnedBrainProfileForSandbox("lab", recorded)).toBe(recorded);
+    expect(resolvePinnedBrainProfileForSandbox("lab", null)).toBeNull();
   });
 });

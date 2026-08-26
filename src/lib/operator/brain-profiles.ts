@@ -38,3 +38,20 @@ export function resolveBrainProfile(value: string): SandboxInferenceSelection {
     `brain profile '${name}'`,
   ) as SandboxInferenceSelection;
 }
+
+/** Keep the three maintained sandbox roles pinned even when legacy registry state is absent. */
+export function resolvePinnedBrainProfileForSandbox(
+  sandboxName: string,
+  recorded: SandboxInferenceSelection | null,
+): SandboxInferenceSelection | null {
+  const role = sandboxName.trim().toLowerCase();
+  if (!BRAIN_PROFILE_NAMES.includes(role as BrainProfileName)) return recorded;
+  const required = resolveBrainProfile(role);
+  if (recorded && (recorded.provider !== required.provider || recorded.model !== required.model)) {
+    throw new Error(
+      `Sandbox '${sandboxName}' is pinned to ${required.provider}/${required.model}; ` +
+        `${recorded.provider}/${recorded.model} is not an allowed role route`,
+    );
+  }
+  return required;
+}
