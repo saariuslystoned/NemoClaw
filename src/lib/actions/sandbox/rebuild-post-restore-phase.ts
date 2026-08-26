@@ -46,6 +46,9 @@ export {
 } from "./rebuild-hermes-post-restore";
 
 const OPENCLAW_DOCTOR_TIMEOUT_MS = 5 * 60_000;
+const OPENCLAW_IMAGE_POST_RESTORE_TIMEOUT_MS = 5 * 60_000;
+const OPENCLAW_IMAGE_POST_RESTORE_COMMAND =
+  "test ! -x /usr/local/lib/nemoclaw/openclaw-post-restore || exec /usr/local/lib/nemoclaw/openclaw-post-restore";
 
 export function printHermesCronRestoreRecoveryCommand(
   sandboxName: string,
@@ -226,6 +229,8 @@ export async function runRebuildPostRestorePhase(
   }
   const agentDef = loadAgent(targetAgentName);
   const rebuiltAgentName = agentDef.displayName;
+  const customImage = Boolean(recreatedEntry.fromDockerfile);
+  const rebuiltAgentVersion = customImage ? null : agentDef.expectedVersion || null;
   let mutablePermsRepairUnverified = false;
   let mutableConfigHashRefreshUnverified = false;
   let finalMutableConfigHashUnverified = false;
@@ -263,6 +268,20 @@ export async function runRebuildPostRestorePhase(
     reconcileStalePinnedSessionModelsAfterRebuild(sandboxName, log);
 
     await reapplyMessagingManifestAfterOpenClawDoctor(sandboxName, messagingPlan, log);
+
+    log("Running the optional custom-image OpenClaw post-restore hook");
+    const imagePostRestoreResult = executeSandboxExecCommand(
+      sandboxName,
+      OPENCLAW_IMAGE_POST_RESTORE_COMMAND,
+      OPENCLAW_IMAGE_POST_RESTORE_TIMEOUT_MS,
+      { allowLocalDockerFallback: false },
+    );
+    log(`custom-image post-restore hook: exit=${imagePostRestoreResult?.status ?? "unverified"}`);
+    if (imagePostRestoreResult === null || imagePostRestoreResult.status !== 0) {
+      console.log(`  ${D}Custom-image post-restore reconciliation failed${R}`);
+      bail("Custom-image OpenClaw post-restore reconciliation failed during rebuild.");
+      return;
+    }
 
     log("Restoring mutable OpenClaw config permissions after post-restore config writes");
     let permRepair: ReturnType<typeof shields.repairMutableConfigPerms> | null = null;
@@ -401,13 +420,13 @@ export async function runRebuildPostRestorePhase(
       policyPresetReconciliationVerified,
     );
   registry.updateSandbox(sandboxName, {
-    agentVersion: agentDef.expectedVersion || null,
+    agentVersion: rebuiltAgentVersion,
     policies: restoredBuiltinPresets,
     policyTier: normalizePolicyTierName(sb.policyTier),
     policyPresetsFinalized,
   });
   log(
-    `Registry updated: agentVersion=${agentDef.expectedVersion}, policies=[${restoredBuiltinPresets.join(",")}], policyPresetsFinalized=${String(policyPresetsFinalized === true)}`,
+    `Registry updated: agentVersion=${String(rebuiltAgentVersion)}, policies=[${restoredBuiltinPresets.join(",")}], policyPresetsFinalized=${String(policyPresetsFinalized === true)}`,
   );
 
   if (!relockShieldsIfNeeded(true)) {
@@ -444,7 +463,7 @@ export async function runRebuildPostRestorePhase(
       backupWasForceSkipped,
       staleRecovery,
       rebuiltAgentName,
-      expectedVersion: versionCheck.expectedVersion,
+      expectedVersion: customImage ? null : versionCheck.expectedVersion,
     });
   } else {
     console.log(

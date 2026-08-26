@@ -31,8 +31,8 @@ describe("rebuild post-restore phase", () => {
     vi.spyOn(agentDefs, "loadAgent").mockImplementation(
       () => ({ name: agentName, expectedVersion: null }) as never,
     );
-    vi.spyOn(processRecovery, "executeSandboxExecCommand").mockImplementation(() => {
-      order.push("doctor");
+    vi.spyOn(processRecovery, "executeSandboxExecCommand").mockImplementation((_name, command) => {
+      order.push(command === "openclaw doctor --fix" ? "doctor" : "image-hook");
       return { status: 0, stdout: "", stderr: "" };
     });
     vi.spyOn(sessionModels, "reconcileStalePinnedSessionModelsAfterRebuild").mockImplementation(
@@ -137,17 +137,46 @@ describe("rebuild post-restore phase", () => {
       "doctor",
       "reconcile",
       "messaging",
+      "image-hook",
       "mcp",
       "config-hash",
       "config-hash-final",
       "host-forward",
       "config-hash-final",
     ]);
-    expect(processRecovery.executeSandboxExecCommand).toHaveBeenCalledExactlyOnceWith(
+    expect(processRecovery.executeSandboxExecCommand).toHaveBeenNthCalledWith(
+      1,
       "alpha",
       "openclaw doctor --fix",
       300_000,
       { allowLocalDockerFallback: false },
+    );
+    expect(processRecovery.executeSandboxExecCommand).toHaveBeenNthCalledWith(
+      2,
+      "alpha",
+      "test ! -x /usr/local/lib/nemoclaw/openclaw-post-restore || exec /usr/local/lib/nemoclaw/openclaw-post-restore",
+      300_000,
+      { allowLocalDockerFallback: false },
+    );
+  });
+
+  it("fails closed before config sealing when a custom-image post-restore hook fails", async () => {
+    vi.mocked(processRecovery.executeSandboxExecCommand).mockImplementation((_name, command) =>
+      command === "openclaw doctor --fix"
+        ? { status: 0, stdout: "", stderr: "" }
+        : { status: 23, stdout: "sensitive hook output", stderr: "" },
+    );
+    const args = input();
+
+    await runRebuildPostRestorePhase(args);
+
+    expect(shields.repairMutableConfigPerms).not.toHaveBeenCalled();
+    expect(rebuildMcp.restoreMcpAfterRebuild).not.toHaveBeenCalled();
+    expect(args.bail).toHaveBeenCalledWith(
+      "Custom-image OpenClaw post-restore reconciliation failed during rebuild.",
+    );
+    expect(vi.mocked(console.log).mock.calls.flat().join("\n")).not.toContain(
+      "sensitive hook output",
     );
   });
 

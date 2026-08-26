@@ -16,11 +16,18 @@ import type { OnboardOptions } from "./types";
 export type AuthoritativeOnboardGatewayBinding = { name: string; port: number };
 
 export function authoritativeRebuildSandboxFlowOptions(
-  opts: Pick<OnboardOptions, "authoritativeResumeConfig" | "policyTier" | "rebuildPolicyPresets">,
+  opts: Pick<
+    OnboardOptions,
+    | "authoritativeResumeConfig"
+    | "policyTier"
+    | "rebuildPolicyPresets"
+    | "sandboxInferenceSelection"
+  >,
 ): {
   authoritativeResumeConfig: boolean;
   authoritativePolicyTier?: string | null;
   rebuildPolicyPresets?: readonly string[];
+  sandboxInferenceSelection?: NonNullable<OnboardOptions["sandboxInferenceSelection"]>;
 } {
   if (opts.authoritativeResumeConfig !== true) return { authoritativeResumeConfig: false };
   return {
@@ -28,6 +35,9 @@ export function authoritativeRebuildSandboxFlowOptions(
     authoritativePolicyTier: opts.policyTier ?? null,
     ...(Array.isArray(opts.rebuildPolicyPresets)
       ? { rebuildPolicyPresets: [...opts.rebuildPolicyPresets] }
+      : {}),
+    ...(opts.sandboxInferenceSelection
+      ? { sandboxInferenceSelection: { ...opts.sandboxInferenceSelection } }
       : {}),
   };
 }

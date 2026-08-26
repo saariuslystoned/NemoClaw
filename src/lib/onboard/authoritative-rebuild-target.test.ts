@@ -28,25 +28,42 @@ const target = {
 const originalGateway = process.env.OPENSHELL_GATEWAY;
 
 describe("authoritative rebuild sandbox flow options", () => {
-  it("clones authoritative policy state and ignores non-authoritative injection", () => {
+  it("clones authoritative policy and sandbox inference state", () => {
     const rebuildPolicyPresets = ["github"];
+    const sandboxInferenceSelection = {
+      provider: "codex-subscription",
+      model: "gpt-5.6-sol",
+    };
     const projected = authoritativeRebuildSandboxFlowOptions({
       authoritativeResumeConfig: true,
       policyTier: "balanced",
       rebuildPolicyPresets,
+      sandboxInferenceSelection,
     });
 
     expect(projected).toEqual({
       authoritativeResumeConfig: true,
       authoritativePolicyTier: "balanced",
       rebuildPolicyPresets: ["github"],
+      sandboxInferenceSelection: {
+        provider: "codex-subscription",
+        model: "gpt-5.6-sol",
+      },
     });
     expect(projected.rebuildPolicyPresets).not.toBe(rebuildPolicyPresets);
+    expect(projected.sandboxInferenceSelection).not.toBe(sandboxInferenceSelection);
+  });
+
+  it("ignores policy and sandbox inference state outside an authoritative rebuild", () => {
     expect(
       authoritativeRebuildSandboxFlowOptions({
         authoritativeResumeConfig: false,
         policyTier: "balanced",
         rebuildPolicyPresets: ["mcp-bridge-fake"],
+        sandboxInferenceSelection: {
+          provider: "codex-subscription",
+          model: "gpt-5.6-sol",
+        },
       }),
     ).toEqual({ authoritativeResumeConfig: false });
   });
