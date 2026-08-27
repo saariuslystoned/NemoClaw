@@ -14,8 +14,8 @@ channel.
 
 Use these two immutable tags together:
 
-- `saariuslystoned/NemoClaw` at `v0.0.114-saari.7`
-- `saariuslystoned/OpenShell` at `v0.0.106-saari.1`
+- `saariuslystoned/NemoClaw` at `v0.0.114-saari.8`
+- `saariuslystoned/OpenShell` at `v0.0.106-saari.2`
 
 Do not install this downstream from a moving `main`, `latest`, or feature
 branch. A release update is complete only after both repositories have a
