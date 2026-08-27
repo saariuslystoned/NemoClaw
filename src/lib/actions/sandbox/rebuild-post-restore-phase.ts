@@ -323,22 +323,6 @@ export async function runRebuildPostRestorePhase(
       return;
     }
 
-    try {
-      applySandboxInferenceSelectionAfterRebuild(sandboxName, sandboxInferenceSelection, log);
-    } catch (error) {
-      console.error(
-        `  ${YW}\u26a0${R} Sandbox-local subscription model reconciliation failed: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-      bail("Sandbox-local subscription model reconciliation failed during rebuild.");
-      return;
-    }
-
-    // #7102: clear stale per-session pinned models after the restored primary
-    // model is aligned with the sandbox-local route, while the gateway is down.
-    reconcileStalePinnedSessionModelsAfterRebuild(sandboxName, log);
-
     log("Restoring mutable OpenClaw config permissions after post-restore config writes");
     let permRepair: ReturnType<typeof shields.repairMutableConfigPerms> | null = null;
     try {
@@ -368,6 +352,22 @@ export async function runRebuildPostRestorePhase(
         `  ${YW}\u26a0${R} Mutable config permission repair incomplete: ${permRepair.errors.join("; ")}`,
       );
     }
+
+    try {
+      applySandboxInferenceSelectionAfterRebuild(sandboxName, sandboxInferenceSelection, log);
+    } catch (error) {
+      console.error(
+        `  ${YW}\u26a0${R} Sandbox-local subscription model reconciliation failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      bail("Sandbox-local subscription model reconciliation failed during rebuild.");
+      return;
+    }
+
+    // #7102: clear stale per-session pinned models after the restored primary
+    // model is aligned with the sandbox-local route, while the gateway is down.
+    reconcileStalePinnedSessionModelsAfterRebuild(sandboxName, log);
   }
 
   // Restart before restoring MCP. The Hermes MCP transaction performs an

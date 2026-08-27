@@ -244,7 +244,7 @@ describe("rebuild post-restore phase", () => {
       "Sandbox-local subscription model reconciliation failed during rebuild.",
     );
     expect(sessionModels.reconcileStalePinnedSessionModelsAfterRebuild).not.toHaveBeenCalled();
-    expect(shields.repairMutableConfigPerms).not.toHaveBeenCalled();
+    expect(shields.repairMutableConfigPerms).toHaveBeenCalledOnce();
   });
 
   it("fails closed before config sealing when a custom-image post-restore hook fails", async () => {
