@@ -542,6 +542,7 @@ async function rebuildSandboxUnlocked(
         sandboxName,
         sandboxEntry,
         targetAgentName: rebuildAgent || "openclaw",
+        sandboxInferenceSelection: recreateOptions.sandboxInferenceSelection ?? null,
         messagingPlan,
         backupManifest: backup.backupManifest,
         mcpEntries: mcpPreparation.entries,

@@ -18,6 +18,7 @@ import {
   gatewayState,
   gatewayTeardownAuthority,
   hermesProviderAuth,
+  inferenceSet,
   installTerminalStepFailureMock,
   loadRebuildSandbox,
   mcpBridge,
@@ -43,6 +44,7 @@ import {
   registryPersistence,
   resolve,
   sandboxList,
+  sandboxConfig,
   sandboxSession,
   sandboxState,
   sandboxVersion,
@@ -186,6 +188,18 @@ export function createRebuildFlowHarness(overrides: RebuildFlowOverrides = {}): 
         ? "Deep Agents Code"
         : "OpenClaw",
   );
+  vi.spyOn(sandboxConfig, "resolveAgentConfig").mockReturnValue({
+    agentName: "openclaw",
+  });
+  vi.spyOn(sandboxConfig, "readSandboxConfig").mockReturnValue({
+    agents: { defaults: { model: { primary: "inference/test-model" } } },
+  });
+  vi.spyOn(sandboxConfig, "writeSandboxConfig").mockImplementation(() => undefined);
+  vi.spyOn(sandboxConfig, "recomputeSandboxConfigHash").mockImplementation(() => undefined);
+  vi.spyOn(inferenceSet, "patchOpenClawInferenceConfig").mockReturnValue({
+    changed: false,
+    route: {},
+  });
   const defaultHydrateCredentialEnv =
     onboardCredentialEnv.hydrateCredentialEnv.bind(onboardCredentialEnv);
   const hydrateCredentialEnvSpy = vi

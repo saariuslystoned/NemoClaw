@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as agentDefs from "../../agent/defs";
 import * as agentRuntime from "../../agent/runtime";
+import * as sandboxConfig from "../../sandbox/config";
 import * as shields from "../../shields";
 import * as registry from "../../state/registry";
 import * as messagingHostForward from "./messaging-host-forward-lifecycle";
@@ -12,7 +13,11 @@ import * as rebuildConfigHash from "./rebuild-config-hash";
 import * as rebuildHermesPostRestore from "./rebuild-hermes-post-restore";
 import * as rebuildMcp from "./rebuild-mcp-phase";
 import * as rebuildMessaging from "./rebuild-messaging-phase";
-import { runRebuildPostRestorePhase } from "./rebuild-post-restore-phase";
+import * as inferenceSet from "../inference-set";
+import {
+  applySandboxInferenceSelectionAfterRebuild,
+  runRebuildPostRestorePhase,
+} from "./rebuild-post-restore-phase";
 import * as sessionModels from "./reconcile-session-models";
 
 describe("rebuild post-restore phase", () => {
@@ -45,6 +50,18 @@ describe("rebuild post-restore phase", () => {
         order.push("messaging");
       },
     );
+    vi.spyOn(sandboxConfig, "resolveAgentConfig").mockReturnValue({
+      agentName: "openclaw",
+    } as never);
+    vi.spyOn(sandboxConfig, "readSandboxConfig").mockReturnValue({
+      agents: { defaults: { model: { primary: "inference/legacy-model" } } },
+    });
+    vi.spyOn(sandboxConfig, "writeSandboxConfig").mockImplementation(() => undefined);
+    vi.spyOn(sandboxConfig, "recomputeSandboxConfigHash").mockImplementation(() => undefined);
+    vi.spyOn(inferenceSet, "patchOpenClawInferenceConfig").mockReturnValue({
+      changed: false,
+      route: {} as never,
+    });
     vi.spyOn(
       rebuildConfigHash,
       "refreshMutableOpenClawConfigHashAfterPostRestoreWrites",
@@ -109,6 +126,7 @@ describe("rebuild post-restore phase", () => {
     return {
       sandboxName: "alpha",
       targetAgentName: agentName,
+      sandboxInferenceSelection: null,
       sandboxEntry: {} as never,
       messagingPlan: null,
       backupManifest: null,
@@ -135,9 +153,9 @@ describe("rebuild post-restore phase", () => {
 
     expect(order).toEqual([
       "doctor",
-      "reconcile",
       "messaging",
       "image-hook",
+      "reconcile",
       "mcp",
       "config-hash",
       "config-hash-final",
@@ -158,6 +176,75 @@ describe("rebuild post-restore phase", () => {
       300_000,
       { allowLocalDockerFallback: false },
     );
+  });
+
+  it("aligns restored OpenClaw config with a Codex subscription route", () => {
+    const config = { agents: { defaults: { model: { primary: "inference/legacy-model" } } } };
+    vi.mocked(sandboxConfig.readSandboxConfig).mockReturnValue(config);
+    vi.mocked(inferenceSet.patchOpenClawInferenceConfig).mockReturnValue({
+      changed: true,
+      route: {} as never,
+    });
+
+    applySandboxInferenceSelectionAfterRebuild(
+      "alpha",
+      { provider: "codex-subscription", model: "gpt-5.6-sol" },
+      vi.fn(),
+    );
+
+    expect(inferenceSet.patchOpenClawInferenceConfig).toHaveBeenCalledWith(
+      config,
+      "codex-subscription",
+      "gpt-5.6-sol",
+      null,
+      undefined,
+      "codex-subscription",
+    );
+    expect(sandboxConfig.writeSandboxConfig).toHaveBeenCalledWith(
+      "alpha",
+      expect.objectContaining({ agentName: "openclaw" }),
+      config,
+    );
+  });
+
+  it("does not rewrite an already aligned subscription route", () => {
+    vi.mocked(inferenceSet.patchOpenClawInferenceConfig).mockReturnValue({
+      changed: false,
+      route: {} as never,
+    });
+
+    applySandboxInferenceSelectionAfterRebuild(
+      "alpha",
+      { provider: "grok-subscription", model: "grok-4.6" },
+      vi.fn(),
+    );
+
+    expect(sandboxConfig.writeSandboxConfig).not.toHaveBeenCalled();
+  });
+
+  it("fails the rebuild when subscription model reconciliation cannot be written", async () => {
+    vi.mocked(inferenceSet.patchOpenClawInferenceConfig).mockReturnValue({
+      changed: true,
+      route: {} as never,
+    });
+    vi.mocked(sandboxConfig.writeSandboxConfig).mockImplementation(() => {
+      throw new Error("write rejected");
+    });
+    const args = {
+      ...input(),
+      sandboxInferenceSelection: {
+        provider: "codex-subscription",
+        model: "gpt-5.6-sol",
+      },
+    };
+
+    await runRebuildPostRestorePhase(args);
+
+    expect(args.bail).toHaveBeenCalledWith(
+      "Sandbox-local subscription model reconciliation failed during rebuild.",
+    );
+    expect(sessionModels.reconcileStalePinnedSessionModelsAfterRebuild).not.toHaveBeenCalled();
+    expect(shields.repairMutableConfigPerms).not.toHaveBeenCalled();
   });
 
   it("fails closed before config sealing when a custom-image post-restore hook fails", async () => {

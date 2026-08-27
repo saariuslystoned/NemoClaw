@@ -6,11 +6,14 @@ import * as agentRuntime from "../../agent/runtime";
 import { CLI_NAME } from "../../cli/branding";
 import { D, G, R, YW } from "../../cli/terminal-style";
 import type { SandboxMessagingPlan } from "../../messaging";
+import type { SandboxInferenceSelection } from "../../inference/sandbox-selection";
 import { normalizePolicyTierName } from "../../onboard/policy-tier-suppression";
 import { BASELINE_EXCLUSION_SUPPORT_IMPACT } from "../../policy/baseline-exclusion";
+import * as sandboxConfig from "../../sandbox/config";
 import type * as sandboxVersion from "../../sandbox/version";
 import * as shields from "../../shields";
 import * as registry from "../../state/registry";
+import * as inferenceSet from "../inference-set";
 import { ensureMessagingHostForwardAfterRebuild } from "./messaging-host-forward-lifecycle";
 import { executeSandboxExecCommand } from "./process-recovery";
 import type { RebuildBackupManifest } from "./rebuild-backup-phase";
@@ -80,6 +83,7 @@ export interface RebuildPostRestorePhaseInput {
   sandboxName: string;
   sandboxEntry: RebuildSandboxEntry;
   targetAgentName: string;
+  sandboxInferenceSelection: SandboxInferenceSelection | null;
   messagingPlan: SandboxMessagingPlan | null;
   backupManifest: RebuildBackupManifest;
   mcpEntries: McpRebuildPreparation["entries"];
@@ -98,6 +102,45 @@ export interface RebuildPostRestorePhaseInput {
   relockShieldsIfNeeded: (sandboxStillExists: boolean) => boolean;
   log: RebuildLog;
   bail: RebuildBail;
+}
+
+/**
+ * Keep OpenClaw's restored model identity aligned with the sandbox-local
+ * OpenShell subscription route. Rebuild must not leave the old shared route in
+ * openclaw.json after OpenShell has attached a different per-sandbox provider.
+ */
+export function applySandboxInferenceSelectionAfterRebuild(
+  sandboxName: string,
+  selection: SandboxInferenceSelection | null,
+  log: RebuildLog,
+): void {
+  if (!selection) return;
+  const target = sandboxConfig.resolveAgentConfig(sandboxName);
+  if (target.agentName !== "openclaw") {
+    throw new Error(
+      `Refusing to apply an OpenClaw sandbox inference selection to '${target.agentName}'`,
+    );
+  }
+  const config = sandboxConfig.readSandboxConfig(sandboxName, target);
+  const patched = inferenceSet.patchOpenClawInferenceConfig(
+    config,
+    selection.provider,
+    selection.model,
+    null,
+    undefined,
+    selection.provider,
+  );
+  if (!patched.changed) {
+    log(
+      `OpenClaw model identity already matches sandbox-local route ${selection.provider}/${selection.model}`,
+    );
+    return;
+  }
+  sandboxConfig.writeSandboxConfig(sandboxName, target, config);
+  sandboxConfig.recomputeSandboxConfigHash(sandboxName, target);
+  log(
+    `Aligned OpenClaw model identity with sandbox-local route ${selection.provider}/${selection.model}`,
+  );
 }
 
 interface SuccessfulRebuildSummaryInput {
@@ -183,6 +226,7 @@ export async function runRebuildPostRestorePhase(
     sandboxName,
     sandboxEntry: sb,
     targetAgentName,
+    sandboxInferenceSelection,
     messagingPlan,
     backupManifest,
     mcpEntries,
@@ -263,10 +307,6 @@ export async function runRebuildPostRestorePhase(
     }
     console.log(`  ${G}\u2713${R} Post-upgrade structure check passed`);
 
-    // #7102: clear stale per-session pinned models left over from an
-    // `inference set` before this rebuild, while the gateway is still down.
-    reconcileStalePinnedSessionModelsAfterRebuild(sandboxName, log);
-
     await reapplyMessagingManifestAfterOpenClawDoctor(sandboxName, messagingPlan, log);
 
     log("Running the optional custom-image OpenClaw post-restore hook");
@@ -282,6 +322,22 @@ export async function runRebuildPostRestorePhase(
       bail("Custom-image OpenClaw post-restore reconciliation failed during rebuild.");
       return;
     }
+
+    try {
+      applySandboxInferenceSelectionAfterRebuild(sandboxName, sandboxInferenceSelection, log);
+    } catch (error) {
+      console.error(
+        `  ${YW}\u26a0${R} Sandbox-local subscription model reconciliation failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      bail("Sandbox-local subscription model reconciliation failed during rebuild.");
+      return;
+    }
+
+    // #7102: clear stale per-session pinned models after the restored primary
+    // model is aligned with the sandbox-local route, while the gateway is down.
+    reconcileStalePinnedSessionModelsAfterRebuild(sandboxName, log);
 
     log("Restoring mutable OpenClaw config permissions after post-restore config writes");
     let permRepair: ReturnType<typeof shields.repairMutableConfigPerms> | null = null;
