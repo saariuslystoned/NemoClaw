@@ -14,7 +14,7 @@ channel.
 
 Use these two immutable tags together:
 
-- `saariuslystoned/NemoClaw` at `v0.0.114-saari.1`
+- `saariuslystoned/NemoClaw` at `v0.0.114-saari.7`
 - `saariuslystoned/OpenShell` at `v0.0.106-saari.1`
 
 Do not install this downstream from a moving `main`, `latest`, or feature
@@ -23,29 +23,46 @@ reviewed tag and the live sandbox has been verified against that exact pair.
 
 ## Maintained Sandbox Roles
 
-| Sandbox | Provider | Model | OpenClaw thinking |
-|---------|----------|-------|-------------------|
-| FORGE | `codex-subscription` | `gpt-5.6-sol` | `high` |
-| RANGER | `codex-subscription` | `gpt-5.6-terra` | `high` |
-| SPARK | `grok-subscription` | `grok-4.6` | sandbox default |
+| Role | Live sandbox | Provider | Model | OpenClaw thinking |
+|------|--------------|----------|-------|-------------------|
+| FORGE | `spark02-forge` | `codex-subscription` | `gpt-5.6-sol` | `high` |
+| RANGER | `spark02-ranger` | `codex-subscription` | `gpt-5.6-terra` | `high` |
+| SPARK | `spark02-assistant` | `grok-subscription` | `grok-4.6` | sandbox default |
 
-Nemotron is not an accepted route for these three role sandboxes. NemoClaw
-stores each sandbox-local provider and model in the host registry and rebuild
-journal, validates the provider before backup or deletion, and restores a
-missing role pin rather than consulting the gateway default. A conflicting role
-selection fails before rebuild mutation.
+These are sandbox-local routes. The `nemoclaw` OpenShell gateway must have no
+gateway-wide inference selection. NemoClaw stores each sandbox-local provider
+and model in the host registry and rebuild journal, validates the provider
+before backup or deletion, and restores the exact sandbox route without reading
+or writing a gateway default. A conflicting role selection fails before rebuild
+mutation.
 
 Use the reviewed profile during a rebuild:
 
 ```bash
-nemoclaw sandbox rebuild forge --brain forge --yes
-nemoclaw sandbox rebuild ranger --brain ranger --yes
-nemoclaw sandbox rebuild spark --brain spark --yes
+nemoclaw spark02-forge rebuild --brain forge --yes
+nemoclaw spark02-ranger rebuild --brain ranger --yes
+nemoclaw spark02-assistant rebuild --brain spark --yes
 ```
 
 Rebuild one sandbox at a time. Take a named snapshot first, then verify the
 registry route, runtime model, OpenClaw chat, and required messaging surface
 before moving to the next sandbox.
+
+## Adding An Agent Or Model
+
+Treat permissions as a property of the sandbox, not the model:
+
+1. Define the new agent's job and the minimum permissions it needs.
+2. Check whether an existing sandbox already has a reviewed permission set that
+   is sufficient for that complete job.
+3. If it does, use that sandbox and assign one sandbox-local provider/model
+   route. Do not create a gateway-wide fallback.
+4. If no existing sandbox is sufficient, create a new sandbox with reviewed
+   custom permissions that allow the agent to do its job, then attach its
+   provider and model to that sandbox only.
+
+Do not broaden an existing sandbox merely to fit a new agent when its current
+permissions are insufficient. Create the new least-privilege sandbox instead.
 
 ## Upstream Update Contract
 

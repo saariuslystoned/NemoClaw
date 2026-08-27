@@ -20,6 +20,28 @@ export interface SandboxInferenceSelection {
   readonly model: string;
 }
 
+export interface SandboxInferenceOpenClawProfile {
+  readonly preferredInferenceApi: "openai-completions" | "openai-responses" | null;
+  readonly reasoning: boolean | undefined;
+}
+
+/**
+ * OpenClaw protocol/capability metadata for the subscription providers shipped
+ * by the Saari OpenShell fork. Keep this mapping beside the sandbox-local route
+ * contract so rebuild, status, and post-restore config cannot disagree.
+ */
+export function sandboxInferenceOpenClawProfile(
+  selection: SandboxInferenceSelection,
+): SandboxInferenceOpenClawProfile {
+  if (selection.provider === "codex-subscription") {
+    return { preferredInferenceApi: "openai-responses", reasoning: true };
+  }
+  if (selection.provider === "grok-subscription") {
+    return { preferredInferenceApi: "openai-completions", reasoning: true };
+  }
+  return { preferredInferenceApi: null, reasoning: undefined };
+}
+
 export class SandboxInferenceSelectionError extends Error {
   constructor(message: string) {
     super(message);

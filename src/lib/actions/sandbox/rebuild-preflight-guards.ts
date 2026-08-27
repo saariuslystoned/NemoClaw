@@ -37,6 +37,7 @@ export interface RebuildRoutePreflightReceipt {
   readonly gatewayName: string;
   readonly route: GatewayInferenceRoute;
   readonly migratedSandboxNames: readonly string[];
+  readonly sandboxLocal?: true;
 }
 
 export type RebuildRoutePreflightResult =
@@ -114,6 +115,7 @@ export function commitRebuildRoutePreflight(
     sandboxName: string;
     gatewayName: string;
     targetUpdate: Partial<Omit<SandboxEntry, "name">>;
+    sandboxLocal?: boolean;
   },
   dependencies: RebuildRouteRegistryDependencies = defaultRouteDependencies,
 ): RebuildRoutePreflightResult {
@@ -145,7 +147,7 @@ export function commitRebuildRoutePreflight(
     const target = { ...currentTarget, ...input.targetUpdate };
     const targetRoute = normalizedRoute(target);
     const migratedSandboxNames: string[] = [];
-    for (const peer of Object.values(sandboxRegistry.sandboxes)) {
+    for (const peer of input.sandboxLocal ? [] : Object.values(sandboxRegistry.sandboxes)) {
       if (
         peer.name === input.sandboxName ||
         peer.provider !== targetRoute.provider ||
@@ -169,12 +171,9 @@ export function commitRebuildRoutePreflight(
     const projectedSandboxes = Object.values(sandboxRegistry.sandboxes).map((entry) =>
       entry.name === input.sandboxName ? target : entry,
     );
-    const conflict = hardRouteConflict(
-      input.gatewayName,
-      input.sandboxName,
-      targetRoute,
-      projectedSandboxes,
-    );
+    const conflict = input.sandboxLocal
+      ? null
+      : hardRouteConflict(input.gatewayName, input.sandboxName, targetRoute, projectedSandboxes);
     if (conflict) return { ok: false, message: conflict };
 
     Object.assign(currentTarget, input.targetUpdate);
@@ -186,6 +185,7 @@ export function commitRebuildRoutePreflight(
         gatewayName: input.gatewayName,
         route: targetRoute,
         migratedSandboxNames: migratedSandboxNames.sort(),
+        ...(input.sandboxLocal ? { sandboxLocal: true as const } : {}),
       },
     };
   });
@@ -232,12 +232,14 @@ export function revalidateRebuildRouteBeforeDelete(
       message: "Sandbox inference route changed before sandbox deletion.",
     };
   }
-  const conflict = hardRouteConflict(
-    receipt.gatewayName,
-    receipt.sandboxName,
-    currentRoute,
-    Object.values(sandboxRegistry.sandboxes),
-  );
+  const conflict = receipt.sandboxLocal
+    ? null
+    : hardRouteConflict(
+        receipt.gatewayName,
+        receipt.sandboxName,
+        currentRoute,
+        Object.values(sandboxRegistry.sandboxes),
+      );
   return conflict ? { ok: false, message: conflict } : { ok: true, receipt };
 }
 

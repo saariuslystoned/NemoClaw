@@ -196,9 +196,11 @@ describe("rebuild post-restore phase", () => {
       config,
       "codex-subscription",
       "gpt-5.6-sol",
-      null,
+      "openai-responses",
       undefined,
       "codex-subscription",
+      { effort: null, explicit: false },
+      true,
     );
     expect(sandboxConfig.writeSandboxConfig).toHaveBeenCalledWith(
       "alpha",
@@ -243,7 +245,9 @@ describe("rebuild post-restore phase", () => {
     expect(args.bail).toHaveBeenCalledWith(
       "Sandbox-local subscription model reconciliation failed during rebuild.",
     );
-    expect(sessionModels.reconcileStalePinnedSessionModelsAfterRebuild).not.toHaveBeenCalled();
+    expect(
+      sessionModels.reconcileStalePinnedSessionModelsAfterRebuild,
+    ).not.toHaveBeenCalled();
     expect(shields.repairMutableConfigPerms).toHaveBeenCalledOnce();
   });
 
@@ -314,9 +318,7 @@ describe("rebuild post-restore phase", () => {
 
     await runRebuildPostRestorePhase(args);
 
-    expect(
-      sessionModels.reconcileStalePinnedSessionModelsAfterRebuild,
-    ).not.toHaveBeenCalled();
+    expect(sessionModels.reconcileStalePinnedSessionModelsAfterRebuild).not.toHaveBeenCalled();
     expect(rebuildMessaging.reapplyMessagingManifestAfterOpenClawDoctor).not.toHaveBeenCalled();
     expect(shields.repairMutableConfigPerms).not.toHaveBeenCalled();
     expect(

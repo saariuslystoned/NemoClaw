@@ -3139,6 +3139,10 @@ async function runOnboard(opts: OnboardOptions = {}): Promise<void> {
         providerInference: {
           gatewayName: GATEWAY_NAME,
           forceProviderSelection: forceProviderSelectionForAgentChange,
+          sandboxInferenceSelection:
+            opts.authoritativeResumeConfig === true
+              ? (opts.sandboxInferenceSelection ?? null)
+              : null,
           ...authoritativeRebuildTarget.rebuildProviderFlowOptions(opts, coreFlowContext),
           endpointProvenance,
           env: process.env,

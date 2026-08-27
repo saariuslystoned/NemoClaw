@@ -290,7 +290,9 @@ export async function prepareRebuildTargetPreflights(args: {
         resumeConfig,
         recreateOptions,
         bail,
-        preparedBackupRecovery ? { deferInferenceRouteUntilOnboard: true } : {},
+        preparedBackupRecovery || targetConfig.sandboxInferenceSelection
+          ? { deferInferenceRouteUntilOnboard: true }
+          : {},
       ),
     afterReadiness: () =>
       stageRegistryProviderRecoveryReceipt(
@@ -372,6 +374,7 @@ export async function prepareRebuildTargetPreflights(args: {
         sandboxName,
         gatewayName: recreateOptions.targetGatewayName,
         targetUpdate: validatedRegistryUpdate,
+        sandboxLocal: targetConfig.sandboxInferenceSelection !== null,
       });
       if (!routePreflight.ok) {
         bail(routePreflight.message);

@@ -3,7 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { normalizeSandboxInferenceSelection, sandboxInferenceCreateArgs } from "./index";
+import {
+  normalizeSandboxInferenceSelection,
+  sandboxInferenceCreateArgs,
+  sandboxInferenceOpenClawProfile,
+} from "./index";
 
 describe("sandbox-local inference selection", () => {
   it("normalizes a complete provider/model pair", () => {
@@ -38,5 +42,20 @@ describe("sandbox-local inference selection", () => {
       }),
     ).toEqual(["--inference-provider", "codex-subscription", "--inference-model", "gpt-5.6-sol"]);
     expect(sandboxInferenceCreateArgs(null)).toEqual([]);
+  });
+
+  it("maps subscription providers to their exact OpenClaw protocol", () => {
+    expect(
+      sandboxInferenceOpenClawProfile({
+        provider: "codex-subscription",
+        model: "gpt-5.6-sol",
+      }),
+    ).toEqual({ preferredInferenceApi: "openai-responses", reasoning: true });
+    expect(
+      sandboxInferenceOpenClawProfile({
+        provider: "grok-subscription",
+        model: "grok-4.6",
+      }),
+    ).toEqual({ preferredInferenceApi: "openai-completions", reasoning: true });
   });
 });

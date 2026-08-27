@@ -47,6 +47,10 @@ import {
   hostLocalInferenceRequestToolCalling,
   hostLocalInferenceSandboxProofAuthority,
 } from "../../runtime-provider/host-local-inference-routing";
+import {
+  sandboxInferenceOpenClawProfile,
+  type SandboxInferenceSelection,
+} from "../../../inference/sandbox-selection";
 import { withInferenceTrace, withProviderSelectionTrace } from "../../tracing";
 import { advanceTo, type OnboardStateTransitionResult, retryTo } from "../result";
 import { createRecovery, type RecoveryAuthority } from "./provider-inference-recovery";
@@ -130,6 +134,8 @@ export interface ProviderInferenceStateOptions<Gpu, Agent, Host> {
   forceInferenceSetup?: boolean;
   /** Trust the rebuild-preflighted session selection even if its old step marker is incomplete. */
   authoritativeResumeConfig?: boolean;
+  /** Authoritative per-sandbox route; never materialized as gateway-wide inference state. */
+  sandboxInferenceSelection?: SandboxInferenceSelection | null;
   /** One-shot authority, activated at selection, to recover a recorded provider during rebuild. */
   providerRecoveryReceipt?: ProviderRecoveryReceipt | null;
   providerRecoveryReceiptLedger?: ReturnType<typeof createProviderRecoveryReceiptLedger>;
@@ -986,6 +992,7 @@ export async function handleProviderInferenceState<Gpu, Agent, Host>({
   forceProviderSelection: initialForceProviderSelection = false,
   forceInferenceSetup: initialForceInferenceSetup = false,
   authoritativeResumeConfig = false,
+  sandboxInferenceSelection = null,
   providerRecoveryReceipt = null,
   providerRecoveryReceiptLedger,
   initial,
@@ -1049,6 +1056,70 @@ export async function handleProviderInferenceState<Gpu, Agent, Host>({
   );
   const stateResults: OnboardStateTransitionResult[] = [];
   const retryStateResults: OnboardStateTransitionResult[] = [];
+
+  if (sandboxInferenceSelection) {
+    if (!authoritativeResumeConfig) {
+      throw new Error("Sandbox-local inference bypass requires authoritative rebuild state");
+    }
+    sandboxName = reusableResumeSandboxName ?? sandboxName;
+    if (!sandboxName) sandboxName = await deps.promptValidatedSandboxName(agent);
+    const profile = sandboxInferenceOpenClawProfile(sandboxInferenceSelection);
+    provider = sandboxInferenceSelection.provider;
+    model = sandboxInferenceSelection.model;
+    endpointUrl = null;
+    endpointSource = null;
+    onboardEndpointUrl = null;
+    credentialEnv = null;
+    hermesAuthMethod = null;
+    hermesToolGateways = [];
+    preferredInferenceApi = profile.preferredInferenceApi;
+    compatibleEndpointReasoning = null;
+    compatibleEndpointReasoningEffort = null;
+    nimContainer = null;
+    deps.skippedStepMessage("provider_selection", `${provider} / ${model} (sandbox-local)`);
+    session = await deps.recordStateSkipped("provider_selection", {
+      reason: "sandbox_local_inference",
+      provider,
+      model,
+    });
+    stateResults.push(
+      advanceTo("inference", {
+        metadata: { state: "provider_selection", provider, model },
+      }),
+    );
+    deps.skippedStepMessage("inference", `${provider} / ${model} (sandbox-local)`);
+    session = await deps.recordStateSkipped("inference", {
+      reason: "sandbox_local_inference",
+      provider,
+      model,
+    });
+    const stateResult = advanceTo("sandbox", {
+      metadata: { state: "inference", provider, model },
+    });
+    stateResults.push(stateResult);
+    return {
+      sandboxName,
+      model,
+      provider,
+      endpointUrl,
+      endpointSource,
+      onboardEndpointUrl,
+      credentialEnv,
+      hermesAuthMethod,
+      hermesToolGateways,
+      preferredInferenceApi,
+      compatibleEndpointReasoning,
+      compatibleEndpointReasoningEffort,
+      nimContainer,
+      webSearchConfig,
+      hostLocalInferenceRouteOnly,
+      hostLocalInferenceSandboxProofAuthority: hostLocalInferenceProofAuthority,
+      session,
+      stateResult,
+      stateResults,
+      retryStateResults,
+    };
+  }
 
   while (true) {
     // Drop a context window auto-detected by a prior compatible-endpoint pass

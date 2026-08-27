@@ -12,6 +12,10 @@
 import { CLI_NAME } from "../../cli/branding";
 import { RD as _RD, D, R } from "../../cli/terminal-style";
 import { normalizeInferenceSelection } from "../../inference/selection";
+import {
+  normalizeSandboxInferenceSelection,
+  sandboxInferenceOpenClawProfile,
+} from "../../inference/sandbox-selection";
 import type { ReasoningEffort } from "../../onboard/reasoning-mode";
 import type { RegistryInferenceRoute } from "../../onboard/rebuild-route-handoff";
 import * as onboardSession from "../../state/onboard-session";
@@ -93,6 +97,28 @@ export function prepareRebuildResumeConfig(
 ): RebuildResumeConfig | null {
   const ambient = assessRebuildAmbientEnv(sandboxName, rebuildAgent, log);
 
+  const sandboxInference = normalizeSandboxInferenceSelection(
+    sb.sandboxInference,
+    `sandbox '${sandboxName}' inference selection`,
+  );
+  if (sandboxInference) {
+    const profile = sandboxInferenceOpenClawProfile(sandboxInference);
+    return {
+      agent: rebuildAgent,
+      provider: sandboxInference.provider,
+      model: sandboxInference.model,
+      nimContainer: null,
+      credentialEnv: null,
+      preferredInferenceApi: profile.preferredInferenceApi,
+      compatibleEndpointReasoning: null,
+      compatibleEndpointReasoningEffort: null,
+      pinEndpoint: false,
+      endpointUrl: null,
+      registryInferenceRoute: null,
+      ambient,
+    };
+  }
+
   const session = onboardSession.loadSession();
   const sessionMatchesSandbox = session?.sandboxName === sandboxName;
   const registrySelection = normalizeInferenceSelection(sb);
@@ -105,9 +131,9 @@ export function prepareRebuildResumeConfig(
   );
   const sessionSelectionMatchesRegistry = Boolean(
     matchingSessionSelection &&
-      (!registrySelection.provider ||
-        matchingSessionSelection.provider === registrySelection.provider) &&
-      (!registrySelection.model || matchingSessionSelection.model === registrySelection.model),
+    (!registrySelection.provider ||
+      matchingSessionSelection.provider === registrySelection.provider) &&
+    (!registrySelection.model || matchingSessionSelection.model === registrySelection.model),
   );
   const legacySelection = sessionSelectionMatchesRegistry ? matchingSessionSelection : null;
   const trustedSelection = normalizeInferenceSelection({

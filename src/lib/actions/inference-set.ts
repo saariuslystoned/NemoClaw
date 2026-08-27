@@ -498,6 +498,7 @@ function buildProviderConfig(
   inheritedMaxTokens?: number,
   upstreamProviderMarker?: string,
   reasoningEffort: ReasoningEffortRequest = { effort: null, explicit: false },
+  modelReasoning?: boolean,
 ): ConfigObject {
   const firstExistingModel = Array.isArray(existing.models)
     ? cloneConfigObject(existing.models[0])
@@ -505,6 +506,9 @@ function buildProviderConfig(
   delete firstExistingModel.compat;
   firstExistingModel.id = model;
   firstExistingModel.name = route.primaryModelRef;
+  if (typeof modelReasoning === "boolean") {
+    firstExistingModel.reasoning = modelReasoning;
+  }
   // Recompute for the new model rather than inheriting the prior model's window.
   // Omitted (undefined) → keep whatever the existing entry had.
   if (typeof contextWindow === "number") {
@@ -538,6 +542,7 @@ export function patchOpenClawInferenceConfig(
   contextWindow?: number,
   upstreamProviderMarker?: string,
   reasoningEffort: ReasoningEffortRequest = { effort: null, explicit: false },
+  modelReasoning?: boolean,
 ): { changed: boolean; route: SandboxInferenceConfig } {
   const before = JSON.stringify(config);
   const route = getSandboxInferenceConfig(model, provider, preferredInferenceApi);
@@ -558,6 +563,7 @@ export function patchOpenClawInferenceConfig(
     inheritedMaxTokens,
     upstreamProviderMarker,
     reasoningEffort,
+    modelReasoning,
   );
 
   return { changed: before !== JSON.stringify(config), route };

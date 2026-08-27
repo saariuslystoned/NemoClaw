@@ -53,6 +53,9 @@ export interface ProviderInferenceOnboardFlowPhaseOptions<
   forceProviderSelection: boolean;
   forceInferenceSetup?: boolean;
   authoritativeResumeConfig?: boolean;
+  sandboxInferenceSelection?:
+    | import("../../inference/sandbox-selection").SandboxInferenceSelection
+    | null;
   providerRecoveryReceipt?: ProviderRecoveryReceipt | null;
   providerRecoveryReceiptLedger?: ReturnType<typeof createProviderRecoveryReceiptLedger>;
   endpointProvenance: EndpointProvenanceOptions;
@@ -159,6 +162,7 @@ export function createProviderInferenceOnboardFlowPhase<
       forceProviderSelection: options.forceProviderSelection,
       forceInferenceSetup: options.forceInferenceSetup,
       authoritativeResumeConfig: options.authoritativeResumeConfig,
+      sandboxInferenceSelection: options.sandboxInferenceSelection,
       providerRecoveryReceipt: options.providerRecoveryReceipt,
       providerRecoveryReceiptLedger: options.providerRecoveryReceiptLedger,
       initial: {

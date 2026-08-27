@@ -24,6 +24,7 @@ import {
   probeProviderHealth,
 } from "../../inference/health";
 import type { ServingProfileProvenance } from "../../inference/serving/types";
+import { sandboxInferenceOpenClawProfile } from "../../inference/sandbox-selection";
 import {
   type DcodeAutoApprovalMode,
   normalizeDcodeAutoApprovalMode,
@@ -269,7 +270,7 @@ export function resolveSandboxStatusAgent(agentName = "openclaw"): SandboxStatus
 type ReconcileSandboxGatewayState = (sandboxName: string) => Promise<SandboxGatewayState>;
 type ProbeTerminalRuntimeHealth = (sandboxName: string) => TerminalRuntimeOomProbeResult;
 type RecoverSandboxProcesses =
-  typeof import("./status/process-recovery")["checkAndRecoverSandboxProcesses"];
+  (typeof import("./status/process-recovery"))["checkAndRecoverSandboxProcesses"];
 type SandboxProcessRecoveryResult = ReturnType<RecoverSandboxProcesses>;
 
 type SandboxProcessRecoveryFailure = {
@@ -499,13 +500,16 @@ export async function collectSandboxStatusSnapshot(
   }
   const rpcIssue = liveResult ? detectOpenShellStateRpcResultIssue(liveResult) : null;
   if (rpcIssue) {
+    const sandboxRoute = sb?.sandboxInference ?? null;
     return {
       sb,
       lookup,
       rpcIssue,
-      currentModel: (sb && sb.model) || "unknown",
-      currentProvider: (sb && sb.provider) || "unknown",
-      recordedRoute: sb?.provider && sb.model ? { provider: sb.provider, model: sb.model } : null,
+      currentModel: sandboxRoute?.model ?? ((sb && sb.model) || "unknown"),
+      currentProvider: sandboxRoute?.provider ?? ((sb && sb.provider) || "unknown"),
+      recordedRoute:
+        sandboxRoute ??
+        (sb?.provider && sb.model ? { provider: sb.provider, model: sb.model } : null),
       liveRoute: null,
       routeDrift: null,
       inferenceHealth: null,
@@ -516,16 +520,24 @@ export async function collectSandboxStatusSnapshot(
   }
   const live =
     liveResult && !isCommandTimeout(liveResult) ? parseGatewayInference(liveResult.output) : null;
+  const sandboxRoute = sb?.sandboxInference ?? null;
   const recordedRoute =
-    sb?.provider && sb.model ? { provider: sb.provider, model: sb.model } : null;
-  const liveRoute = live ? { provider: live.provider, model: live.model } : null;
+    sandboxRoute ?? (sb?.provider && sb.model ? { provider: sb.provider, model: sb.model } : null);
+  const liveRoute = sandboxRoute
+    ? null
+    : live
+      ? { provider: live.provider, model: live.model }
+      : null;
   // Model/provider are sandbox-scoped status fields, so prefer the durable
   // route recorded for this sandbox. The live shared route is shown separately
   // as drift instead of being mislabeled as this sandbox's configuration.
-  const currentModel = sb ? sb.model || "unknown" : (live && live.model) || "unknown";
-  const currentProvider = sb ? sb.provider || "unknown" : (live && live.provider) || "unknown";
+  const currentModel =
+    sandboxRoute?.model ?? (sb ? sb.model || "unknown" : (live && live.model) || "unknown");
+  const currentProvider =
+    sandboxRoute?.provider ??
+    (sb ? sb.provider || "unknown" : (live && live.provider) || "unknown");
   const routeDriftPlan =
-    sb && sb.provider && sb.model
+    !sandboxRoute && sb && sb.provider && sb.model
       ? planInferenceRouteReconcile(live, { provider: sb.provider, model: sb.model })
       : null;
   const routeDrift =
@@ -535,13 +547,13 @@ export async function collectSandboxStatusSnapshot(
           recorded: routeDriftPlan.recorded,
           canConnect: Boolean(
             sb &&
-              gatewayName &&
-              canSandboxGatewayRouteRealign(
-                sandboxName,
-                sb,
-                gatewayName,
-                (opts.deps?.listSandboxes ?? registry.listSandboxes)().sandboxes,
-              ),
+            gatewayName &&
+            canSandboxGatewayRouteRealign(
+              sandboxName,
+              sb,
+              gatewayName,
+              (opts.deps?.listSandboxes ?? registry.listSandboxes)().sandboxes,
+            ),
           ),
         }
       : null;
@@ -556,8 +568,8 @@ export async function collectSandboxStatusSnapshot(
     providerHealth = maybeGetSandboxStatusInferenceHealth(
       suppressInferenceProbe,
       lookup.state === "present",
-      (live && live.provider) || currentProvider,
-      (live && live.model) || currentModel,
+      sandboxRoute?.provider ?? ((live && live.provider) || currentProvider),
+      sandboxRoute?.model ?? ((live && live.model) || currentModel),
       opts.deps?.probeProviderHealthImpl,
     );
   } catch {
@@ -579,8 +591,14 @@ export async function collectSandboxStatusSnapshot(
     // Take the provider and model as one pair. Falling back per field can pair
     // a live model with a recorded provider and request a route neither one
     // describes.
-    const invocationRoute =
-      live?.provider && live.model
+    const sandboxProfile = sandboxRoute ? sandboxInferenceOpenClawProfile(sandboxRoute) : null;
+    const invocationRoute = sandboxRoute
+      ? {
+          provider: sandboxRoute.provider,
+          model: sandboxRoute.model,
+          preferredInferenceApi: sandboxProfile?.preferredInferenceApi ?? null,
+        }
+      : live?.provider && live.model
         ? {
             provider: live.provider,
             model: live.model,

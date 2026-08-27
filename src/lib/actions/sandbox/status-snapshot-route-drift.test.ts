@@ -115,6 +115,28 @@ describe("collectSandboxStatusSnapshot route drift", () => {
     expect(snapshot.routeDrift).toBeNull();
   });
 
+  it("ignores the gateway-wide route for a sandbox-local inference selection", async () => {
+    liveGatewayInference("legacy-provider", "legacy/model");
+
+    const snapshot = await collectSandboxStatusSnapshot(
+      "alpha",
+      snapshotDeps({
+        provider: "legacy-provider",
+        model: "legacy/model",
+        sandboxInference: { provider: "codex-subscription", model: "gpt-5.6-sol" },
+      }),
+    );
+
+    expect(snapshot.routeDrift).toBeNull();
+    expect(snapshot.liveRoute).toBeNull();
+    expect(snapshot.recordedRoute).toEqual({
+      provider: "codex-subscription",
+      model: "gpt-5.6-sol",
+    });
+    expect(snapshot.currentProvider).toBe("codex-subscription");
+    expect(snapshot.currentModel).toBe("gpt-5.6-sol");
+  });
+
   it("reports no drift when the live route is unreadable — repair, not divergence (#6315)", async () => {
     capture.mockResolvedValue({
       status: 1,
@@ -272,6 +294,25 @@ describe("collectSandboxStatusSnapshot inference invocation route (#9302)", () =
         model: "nvidia/nemotron",
         preferredInferenceApi: null,
       }),
+    ).toMatchObject({ ok: true, probed: true });
+  });
+
+  it("probes a sandbox-local Codex route through Responses regardless of the gateway route", async () => {
+    liveGatewayInference("legacy-provider", "legacy/model");
+
+    expect(
+      await collectInferenceHealth(
+        {
+          provider: "legacy-provider",
+          model: "legacy/model",
+          sandboxInference: { provider: "codex-subscription", model: "gpt-5.6-sol" },
+        },
+        {
+          provider: "codex-subscription",
+          model: "gpt-5.6-sol",
+          preferredInferenceApi: "openai-responses",
+        },
+      ),
     ).toMatchObject({ ok: true, probed: true });
   });
 });

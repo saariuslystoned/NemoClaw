@@ -228,6 +228,42 @@ describe("commitRebuildRoutePreflight", () => {
     expect(state.save).not.toHaveBeenCalled();
   });
 
+  it("keeps a sandbox-local route out of shared-gateway peer conflict checks", () => {
+    const target = sandbox("target", "legacy-provider");
+    const peer = sandbox("peer", "other-provider");
+    const state = transactionDependencies(registry(target, peer));
+
+    const result = commitRebuildRoutePreflight(
+      {
+        sandboxName: target.name,
+        gatewayName: "nemoclaw",
+        targetUpdate: {
+          provider: "codex-subscription",
+          model: "gpt-5.6-sol",
+          preferredInferenceApi: "openai-responses",
+          endpointUrl: null,
+          credentialEnv: null,
+        },
+        sandboxLocal: true,
+      },
+      state.dependencies,
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      receipt: {
+        sandboxLocal: true,
+        route: { provider: "codex-subscription", model: "gpt-5.6-sol" },
+      },
+    });
+    if (!result.ok) throw new Error(result.message);
+    expect(revalidateRebuildRouteBeforeDelete(result.receipt, state.dependencies)).toMatchObject({
+      ok: true,
+      receipt: { sandboxLocal: true },
+    });
+    expect(state.persisted().sandboxes.peer).toEqual(peer);
+  });
+
   it("does not migrate peers when the target gateway binding changed (#7798)", () => {
     const target = sandbox("target", "nvidia-prod", {
       credentialEnv: "NVIDIA_INFERENCE_API_KEY",

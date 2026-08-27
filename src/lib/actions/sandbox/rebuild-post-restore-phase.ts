@@ -6,7 +6,10 @@ import * as agentRuntime from "../../agent/runtime";
 import { CLI_NAME } from "../../cli/branding";
 import { D, G, R, YW } from "../../cli/terminal-style";
 import type { SandboxMessagingPlan } from "../../messaging";
-import type { SandboxInferenceSelection } from "../../inference/sandbox-selection";
+import {
+  sandboxInferenceOpenClawProfile,
+  type SandboxInferenceSelection,
+} from "../../inference/sandbox-selection";
 import { normalizePolicyTierName } from "../../onboard/policy-tier-suppression";
 import { BASELINE_EXCLUSION_SUPPORT_IMPACT } from "../../policy/baseline-exclusion";
 import * as sandboxConfig from "../../sandbox/config";
@@ -122,13 +125,16 @@ export function applySandboxInferenceSelectionAfterRebuild(
     );
   }
   const config = sandboxConfig.readSandboxConfig(sandboxName, target);
+  const profile = sandboxInferenceOpenClawProfile(selection);
   const patched = inferenceSet.patchOpenClawInferenceConfig(
     config,
     selection.provider,
     selection.model,
-    null,
+    profile.preferredInferenceApi,
     undefined,
     selection.provider,
+    { effort: null, explicit: false },
+    profile.reasoning,
   );
   if (!patched.changed) {
     log(
